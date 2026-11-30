@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -12,7 +13,7 @@ namespace B3.Services;
 /// 程式碼判題Service - 執行用戶程式碼並與預期輸出比對
 /// 職責: 執行Python/C#程式碼 比較輸出結果 判斷答題正確性
 /// </summary>
-public class CodeJudgeService
+public sealed class CodeJudgeService : IDisposable
 {
     /// <summary>一般執行逾時 (毫秒)</summary>
     private const int RunTimeoutMs = 5000;
@@ -24,6 +25,47 @@ public class CodeJudgeService
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
 
     private readonly LocalSettingsService _settingsService = new();
+    private readonly HttpClient _httpClient;
+    private bool _isDisposed;
+
+    public CodeJudgeService()
+    {
+        // 共用 HttpClient 實例，避免頻繁建立/銷毀導致 Socket 耗盡
+        _httpClient = new HttpClient(new HttpClientHandler
+        {
+            // 不自動處理轉址，避免洩漏原始回應位置
+            AllowAutoRedirect = false
+        })
+        {
+            // 合理的預設逾時，防止 AI 呼叫永遠掛住
+            Timeout = TimeSpan.FromSeconds(120)
+        };
+    }
+
+    /// <summary>建立暫存工作目錄</summary>
+    private string CreateWorkDir()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "B3Exec", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    /// <summary>清理工作目錄（若存在）</summary>
+    private static void CleanupWorkDir(string? workDir)
+    {
+        if (string.IsNullOrWhiteSpace(workDir)) return;
+        try
+        {
+            if (Directory.Exists(workDir))
+            {
+                Directory.Delete(workDir, true);
+            }
+        }
+        catch
+        {
+            // 清理失敗不影響主流程
+        }
+    }
 
     /// <summary>
     /// 執行Python程式碼並返回輸出結果
@@ -32,10 +74,17 @@ public class CodeJudgeService
     {
         var settings = _settingsService.Load();
         var workDir = CreateWorkDir();
-        var filePath = Path.Combine(workDir, "main.py");
-        await File.WriteAllTextAsync(filePath, code, Utf8NoBom);
-        await WriteExtraFilesAsync(workDir, extraFiles, "main.py");
-        return await RunProcessAsync(settings.PythonPath, $"\"{filePath}\"", input, workDir);
+        try
+        {
+            var filePath = Path.Combine(workDir, "main.py");
+            await File.WriteAllTextAsync(filePath, code, Utf8NoBom);
+            await WriteExtraFilesAsync(workDir, extraFiles, "main.py");
+            return await RunProcessAsync(settings.PythonPath, $"\"{filePath}\"", input, workDir);
+        }
+        finally
+        {
+            CleanupWorkDir(workDir);
+        }
     }
 
     /// <summary>
@@ -45,15 +94,22 @@ public class CodeJudgeService
     {
         var settings = _settingsService.Load();
         var workDir = CreateWorkDir();
-        var programPath = Path.Combine(workDir, "Program.cs");
-        var projectPath = Path.Combine(workDir, "B3Run.csproj");
+        try
+        {
+            var programPath = Path.Combine(workDir, "Program.cs");
+            var projectPath = Path.Combine(workDir, "B3Run.csproj");
 
-        await File.WriteAllTextAsync(programPath, code, Utf8NoBom);
-        await File.WriteAllTextAsync(projectPath, BuildCSharpProject(), Utf8NoBom);
-        await WriteExtraFilesAsync(workDir, extraFiles, "Program.cs", "B3Run.csproj");
+            await File.WriteAllTextAsync(programPath, code, Utf8NoBom);
+            await File.WriteAllTextAsync(projectPath, BuildCSharpProject(), Utf8NoBom);
+            await WriteExtraFilesAsync(workDir, extraFiles, "Program.cs", "B3Run.csproj");
 
-        var args = $"run --project \"{projectPath}\"";
-        return await RunProcessAsync(settings.DotNetPath, args, input, workDir, CompiledTimeoutMs);
+            var args = $"run --project \"{projectPath}\"";
+            return await RunProcessAsync(settings.DotNetPath, args, input, workDir, CompiledTimeoutMs);
+        }
+        finally
+        {
+            CleanupWorkDir(workDir);
+        }
     }
 
     /// <summary>
@@ -63,30 +119,37 @@ public class CodeJudgeService
     {
         var settings = _settingsService.Load();
         var workDir = CreateWorkDir();
-        var sourcePath = Path.Combine(workDir, "main.cpp");
-        var exePath = Path.Combine(workDir, "main.exe");
-
-        await File.WriteAllTextAsync(sourcePath, code, Utf8NoBom);
-        var written = await WriteExtraFilesAsync(workDir, extraFiles, "main.cpp", "main.exe");
-
-        var sources = new StringBuilder($"\"{sourcePath}\"");
-        foreach (var name in written)
+        try
         {
-            var ext = Path.GetExtension(name).ToLowerInvariant();
-            if (ext is ".cpp" or ".cc" or ".cxx" or ".c")
+            var sourcePath = Path.Combine(workDir, "main.cpp");
+            var exePath = Path.Combine(workDir, "main.exe");
+
+            await File.WriteAllTextAsync(sourcePath, code, Utf8NoBom);
+            var written = await WriteExtraFilesAsync(workDir, extraFiles, "main.cpp", "main.exe");
+
+            var sources = new StringBuilder($"\"{sourcePath}\"");
+            foreach (var name in written)
             {
-                sources.Append($" \"{Path.Combine(workDir, name)}\"");
+                var ext = Path.GetExtension(name).ToLowerInvariant();
+                if (ext is ".cpp" or ".cc" or ".cxx" or ".c")
+                {
+                    sources.Append($" \"{Path.Combine(workDir, name)}\"");
+                }
             }
-        }
 
-        var compileArgs = $"{sources} -std=c++17 -O2 -o \"{exePath}\"";
-        var compileOutput = await RunProcessAsync(settings.CppCompilerPath, compileArgs, string.Empty, workDir, CompiledTimeoutMs);
-        if (!File.Exists(exePath))
+            var compileArgs = $"{sources} -std=c++17 -O2 -o \"{exePath}\"";
+            var compileOutput = await RunProcessAsync(settings.CppCompilerPath, compileArgs, string.Empty, workDir, CompiledTimeoutMs);
+            if (!File.Exists(exePath))
+            {
+                return string.IsNullOrWhiteSpace(compileOutput) ? "編譯失敗" : compileOutput;
+            }
+
+            return await RunProcessAsync(exePath, string.Empty, input, workDir);
+        }
+        finally
         {
-            return string.IsNullOrWhiteSpace(compileOutput) ? "編譯失敗" : compileOutput;
+            CleanupWorkDir(workDir);
         }
-
-        return await RunProcessAsync(exePath, string.Empty, input, workDir);
     }
 
     /// <summary>
@@ -96,12 +159,19 @@ public class CodeJudgeService
     {
         var settings = _settingsService.Load();
         var workDir = CreateWorkDir();
-        var filePath = Path.Combine(workDir, "Main.java");
-        await File.WriteAllTextAsync(filePath, code, Utf8NoBom);
-        await WriteExtraFilesAsync(workDir, extraFiles, "Main.java");
-        // 強制 Java 以 UTF-8 讀寫標準輸入 / 輸出 (預設為系統編碼，中文會變亂碼)
-        var args = $"-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \"{filePath}\"";
-        return await RunProcessAsync(settings.JavaPath, args, input, workDir, CompiledTimeoutMs);
+        try
+        {
+            var filePath = Path.Combine(workDir, "Main.java");
+            await File.WriteAllTextAsync(filePath, code, Utf8NoBom);
+            await WriteExtraFilesAsync(workDir, extraFiles, "Main.java");
+            // 強制 Java 以 UTF-8 讀寫標準輸入 / 輸出 (預設為系統編碼，中文會變亂碼)
+            var args = $"-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \"{filePath}\"";
+            return await RunProcessAsync(settings.JavaPath, args, input, workDir, CompiledTimeoutMs);
+        }
+        finally
+        {
+            CleanupWorkDir(workDir);
+        }
     }
 
     /// <summary>
@@ -191,16 +261,6 @@ public class CodeJudgeService
     }
 
     /// <summary>
-    /// 建立暫存工作目錄
-    /// </summary>
-    private string CreateWorkDir()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "B3Exec", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
-
-    /// <summary>
     /// 執行程序並返回輸出
     /// </summary>
     private async Task<string> RunProcessAsync(string fileName, string args, string input, string workingDir, int timeoutMs = RunTimeoutMs)
@@ -285,5 +345,15 @@ public class CodeJudgeService
   </PropertyGroup>
 </Project>
 """;
+    }
+
+    /// <summary>釋放資源</summary>
+    public void Dispose()
+    {
+        if (_isDisposed) return;
+        _isDisposed = true;
+
+        _httpClient?.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

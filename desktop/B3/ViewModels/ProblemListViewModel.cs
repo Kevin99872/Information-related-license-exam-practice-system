@@ -18,11 +18,12 @@ namespace B3.ViewModels;
 /// 職責: 與ProblemRepository通訊 提供題目列表 支援篩選排序
 /// 綁定: View層 MainWindow 和 ProblemListView
 /// </summary>
-public partial class ProblemListViewModel : ViewModelBase
+public partial class ProblemListViewModel : ViewModelBase, IDisposable
 {
     private readonly ProblemRepository _problemRepo;
     private readonly CodeJudgeService _codeJudgeService = new();
-    private ExamDbContext _dbContext = null!;
+    private ExamDbContext? _dbContext;
+    private bool _isDisposed;
 
     private MainWindowViewModel? _mainVM;
 
@@ -90,6 +91,18 @@ public partial class ProblemListViewModel : ViewModelBase
         AvailableLanguages = new ObservableCollection<string> { "Python", "C#", "C++", "Java" };
         Workspace.Reset(SelectedLanguage);
         _ = LoadProblemsAsync();
+    }
+
+    /// <summary>釋放資源（DbContext、CodeJudgeService 等）</summary>
+    public void Dispose()
+    {
+        if (_isDisposed) return;
+        _isDisposed = true;
+
+        _dbContext?.Dispose();
+        _dbContext = null;
+        _codeJudgeService?.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>設定父視窗 ViewModel 以便導航</summary>

@@ -8,9 +8,10 @@ using System.Threading.Tasks;
 
 namespace B3.ViewModels;
 
-public partial class ExamResultViewModel : ViewModelBase
+public partial class ExamResultViewModel : ViewModelBase, IDisposable
 {
     private readonly OllamaService _ollamaService = new();
+    private bool _isDisposed;
 
     public Action? RequestHomeNavigation { get; set; }
 
@@ -63,6 +64,16 @@ public partial class ExamResultViewModel : ViewModelBase
     private UserSubmission? selectedSubmission;
 
     public bool IsAiNotBusy => !IsAiBusy;
+
+    /// <summary>釋放資源（OllamaService 的 HttpClient）</summary>
+    public void Dispose()
+    {
+        if (_isDisposed) return;
+        _isDisposed = true;
+
+        _ollamaService?.Dispose();
+        GC.SuppressFinalize(this);
+    }
 
     [RelayCommand]
     private void ReturnHome()

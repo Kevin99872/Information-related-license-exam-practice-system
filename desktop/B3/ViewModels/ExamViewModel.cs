@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace B3.ViewModels;
@@ -18,7 +19,7 @@ namespace B3.ViewModels;
 /// 職責: 控制考試狀態 呼叫TestCaseRepository進行自動判題
 /// 綁定: ExamView
 /// </summary>
-public partial class ExamViewModel : ViewModelBase
+public partial class ExamViewModel : ViewModelBase, IDisposable
 {
     private readonly ProblemRepository _problemRepo;
     private readonly TestCaseRepository _testCaseRepo;
@@ -26,9 +27,10 @@ public partial class ExamViewModel : ViewModelBase
     private readonly CodeJudgeService _judgeService = new();
     private readonly OllamaService _ollamaService = new();
     private readonly LocalSettingsService _settingsService = new();
-    private ExamDbContext _dbContext = null!;
+    private ExamDbContext? _dbContext;
     private DispatcherTimer? _examTimer;
     private List<Problem> _remainingProblems = new();
+    private bool _isDisposed;
     
     /// <summary>本次考試的題目清單（用於結算畫面顯示）</summary>
     [ObservableProperty]
@@ -282,6 +284,26 @@ public partial class ExamViewModel : ViewModelBase
         EditableQuestionCount = settings.QuestionsPerExam;
     }
 
+    /// <summary>釋放資源（DbContext、計時器等）</summary>
+    public void Dispose()
+    {
+        if (_isDisposed) return;
+        _isDisposed = true;
+
+        // 停止並釋放計時器（Avalonia DispatcherTimer 無 Dispose 方法）
+        _examTimer?.Stop();
+        _examTimer = null;
+
+        // 釋放 DbContext
+        _dbContext?.Dispose();
+        _dbContext = null;
+
+        // 釋放 CodeJudgeService 的工作目錄
+        _judgeService?.Dispose();
+
+        GC.SuppressFinalize(this);
+    }
+
     /// <summary>開始考試命令</summary>
     [RelayCommand]
     public async Task StartExam()
@@ -397,12 +419,17 @@ public partial class ExamViewModel : ViewModelBase
     [RelayCommand]
     public void CancelExamSetup()
     {
+        // 讓進行中的倒數失效，否則倒數結束後考試仍會在背景開始
+        _prepareVersion++;
         IsPreparingExam = false;
         IsExamFinished = false;
         SelectedExamCard = null;
         OutputResult = string.Empty;
         RequestHomeNavigation?.Invoke();
     }
+
+    /// <summary>倒數流程版本號 (取消時遞增，使舊的倒數失效)</summary>
+    private int _prepareVersion;
 
     /// <summary>考前準備流程 - 顯示倒數後開始考試</summary>
     private async Task PrepareAndStartExamAsync(int examDurationMinutes, string examType, int requestedQuestionCount)
@@ -425,11 +452,16 @@ public partial class ExamViewModel : ViewModelBase
 
         EditableQuestionCount = Math.Max(1, Math.Min(requestedQuestionCount, AvailableQuestionCount));
 
+        var version = ++_prepareVersion;
         IsPreparingExam = true;
         for (var i = 3; i >= 1; i--)
         {
             PreparationSeconds = i;
             await Task.Delay(1000);
+            if (version != _prepareVersion)
+            {
+                return;
+            }
         }
 
         IsPreparingExam = false;
@@ -475,9 +507,8 @@ public partial class ExamViewModel : ViewModelBase
         // 根據設定限制題數
         TotalProblems = Math.Max(1, Math.Min(questionCount, problems.Count));
 
-        // 隨機選取指定數量的題目
-        var random = new Random();
-        _remainingProblems = problems.OrderBy(_ => random.Next()).Take(TotalProblems).ToList();
+        // 隨機選取指定數量的題目 — 使用建構子已建立的 _random，避免多次 new Random() 產生相同種子
+        _remainingProblems = problems.OrderBy(_ => _random.Next()).Take(TotalProblems).ToList();
 
         // 設定本次考試題目集合供結算畫面顯示
         ExamProblems = new ObservableCollection<Problem>(_remainingProblems);
@@ -488,7 +519,7 @@ public partial class ExamViewModel : ViewModelBase
         // 隨機取得下一題
         await SelectNextProblemAsync();
 
-        // 啟動計時器
+        // 啟動計時器 — 先建立並註冊事件，再啟動以避免邊界條件
         _examTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(1)
@@ -626,7 +657,7 @@ public partial class ExamViewModel : ViewModelBase
             await _submissionRepo.SubmitAsync(submission);
 
             // 存檔後脫離追蹤，再掛上題目供結算畫面顯示 (之後的 SaveChanges 不會再碰到它)
-            _dbContext.Entry(submission).State = Microsoft.EntityFrameworkCore.EntityState.Detached;
+            _dbContext?.Entry(submission).State = Microsoft.EntityFrameworkCore.EntityState.Detached;
             submission.Problem = problem;
             // 將提交加入本次考試的提交清單（放在最前面）
             ExamSubmissions.Insert(0, submission);
@@ -669,9 +700,11 @@ public partial class ExamViewModel : ViewModelBase
             return;
         }
 
+        // 立即停止計時器，避免多餘觸發
+        _examTimer?.Stop();
+
         IsExamActive = false;
         IsExamFinished = true;
-        _examTimer?.Stop();
         CurrentProblem = null;
         CurrentTestCases = new ObservableCollection<TestCase>();
 

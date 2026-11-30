@@ -345,8 +345,13 @@ public partial class ImportViewModel : ViewModelBase
     [RelayCommand]
     public async Task AddSingleProblem()
     {
-        await ImportSingleProblemAsync();
-        ResetSingleForm();
+        // 只有儲存成功才清空表單，避免驗證失敗時使用者輸入的內容全部消失
+        if (await SaveSingleProblemAsync())
+        {
+            var message = ImportStatusMessage;
+            ResetSingleForm();
+            ImportStatusMessage = message;
+        }
     }
 
     [RelayCommand]
@@ -406,30 +411,88 @@ public partial class ImportViewModel : ViewModelBase
 
     partial void OnShowInvalidRowsOnlyChanged(bool value) => ShowPage(1);
 
+    /// <summary>「匯入 / 更新」- 儲存目前單題表單 (同題號則更新)</summary>
+    [RelayCommand]
     public async Task ImportSingleProblemAsync()
     {
+        await SaveSingleProblemAsync();
+    }
+
+    /// <summary>儲存單題表單，回傳是否成功 (驗證失敗或寫入失敗回傳 false)</summary>
+    private async Task<bool> SaveSingleProblemAsync()
+    {
         var form = BuildSingleForm();
+        var saved = false;
 
         await RunBusyAsync(async () =>
         {
-            var result = await _importService.ImportSingleProblemAsync(form);
-            ValidationIssues = new ObservableCollection<ProblemImportValidationIssue>(result.Issues);
-            ImportStatusMessage = result.Summary;
-            await LoadLoadedProblemsAsync();
+            try
+            {
+                var result = await _importService.ImportSingleProblemAsync(form);
+                saved = result.ImportedProblems > 0;
+                ValidationIssues = new ObservableCollection<ProblemImportValidationIssue>(result.Issues);
+                // 驗證失敗時把原因直接寫在狀態列，讓使用者知道要修哪裡
+                ImportStatusMessage = saved
+                    ? result.Summary
+                    : $"{result.Summary}：{string.Join("；", result.Issues.Select(issue => issue.Message))}";
+                if (saved)
+                {
+                    await LoadLoadedProblemsAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                LoggerService.LogError("儲存題目失敗", ex);
+                ImportStatusMessage = $"儲存失敗：{ex.InnerException?.Message ?? ex.Message}";
+            }
         });
+
+        return saved;
     }
 
+    /// <summary>等待使用者確認刪除的題目 (不為 null 時顯示確認對話框)</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeleteConfirmVisible))]
+    private Problem? pendingDeleteProblem;
+
+    public bool IsDeleteConfirmVisible => PendingDeleteProblem != null;
+
+    /// <summary>要求刪除題目 - 先顯示確認對話框</summary>
     [RelayCommand]
-    public async Task DeleteLoadedProblem(Problem? problem)
+    public void DeleteLoadedProblem(Problem? problem)
     {
+        PendingDeleteProblem = problem;
+    }
+
+    /// <summary>確認刪除 (連同測試資料與作答紀錄，無法復原)</summary>
+    [RelayCommand]
+    public async Task ConfirmDeleteAsync()
+    {
+        var problem = PendingDeleteProblem;
+        PendingDeleteProblem = null;
         if (problem == null)
         {
             return;
         }
 
-        await _problemRepo.DeleteAsync(problem.ProblemId);
-        await LoadLoadedProblemsAsync();
-        ImportStatusMessage = $"已刪除題目 {problem.ProblemCode}";
+        try
+        {
+            await _problemRepo.DeleteAsync(problem.ProblemId);
+            await LoadLoadedProblemsAsync();
+            ImportStatusMessage = $"已刪除題目 {problem.ProblemCode}";
+        }
+        catch (Exception ex)
+        {
+            LoggerService.LogError("刪除題目失敗", ex);
+            ImportStatusMessage = $"刪除失敗：{ex.InnerException?.Message ?? ex.Message}";
+        }
+    }
+
+    /// <summary>取消刪除</summary>
+    [RelayCommand]
+    public void CancelDelete()
+    {
+        PendingDeleteProblem = null;
     }
 
     [RelayCommand]

@@ -30,8 +30,10 @@ public class LocalSettingsService
             var settings = JsonSerializer.Deserialize<AppSettings>(json);
             return settings ?? new AppSettings();
         }
-        catch
+        catch (Exception ex)
         {
+            // 記錄錯誤而非吞掉：當設定檔案損壞時，開發者/使用者可從日誌得知
+            LoggerService.LogError("載入設定檔案失敗，已恢復預設值", ex);
             return new AppSettings();
         }
     }

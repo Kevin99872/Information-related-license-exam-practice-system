@@ -1,9 +1,10 @@
 ﻿using Avalonia;
 using Avalonia.Rendering;
 using System;
+using System.IO;
+using System.Threading;
 using B3.Data;
 using B3.Services;
-using System.IO;
 
 namespace B3;
 
@@ -12,16 +13,21 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // 同步初始化資料庫，若失敗則直接終止應用（避免後續功能完全無法使用）
         try
         {
             LoggerService.Log("應用啟動...");
             ExamDbContext.Initialize();
             ExamCatalogDbContext.Initialize();
             SeedTqcProblems();
+            LoggerService.Log("資料庫初始化完成");
         }
         catch (Exception ex)
         {
             LoggerService.LogError("數據庫初始化失敗", ex);
+            // 資料庫無法初始化時不繼續啟動，避免後續所有功能崩潰
+            Console.Error.WriteLine($"[FATAL] 資料庫初始化失敗，應用終止。\n{ex.Message}");
+            Environment.Exit(1);
         }
 
         try
@@ -62,10 +68,11 @@ sealed class Program
             var folder = FindSeedFolder("TQC-problem-list");
             if (string.IsNullOrWhiteSpace(folder))
             {
-                LoggerService.LogWarning("找不到TQC-problem-list題庫資料夾");
+                LoggerService.LogWarning("找不到TQC-problem-list題庫資料夾，跳過自動匯入。");
                 return;
             }
 
+            // 改為同步等待結果（啟動階段本質就是同步的，改用 GetAwaiter().GetResult() 即可）
             var importer = new ProblemImportService();
             var count = importer.ImportIfEmptyAsync(folder).GetAwaiter().GetResult();
             if (count > 0)

@@ -3,19 +3,33 @@ using System;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Diagnostics;
 using System.IO;
-using System.Threading;
 
 namespace B3.Services;
 
 /// <summary>
 /// Ollama 服務
 /// </summary>
-public class OllamaService
+public sealed class OllamaService : IDisposable
 {
     private readonly LocalSettingsService _settingsService = new();
+    private readonly HttpClient _httpClient;
+    private bool _isDisposed;
+
+    public OllamaService()
+    {
+        // 共用 HttpClient 實例，避免頻繁建立/銷毀導致 Socket 耗盡
+        _httpClient = new HttpClient(new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(120)
+        };
+    }
 
     /// <summary>一般問答</summary>
     public async Task<string> AskAsync(string question)
@@ -58,7 +72,6 @@ public class OllamaService
             var endpoint = settings.OllamaEndpoint.TrimEnd('/');
             var url = $"{endpoint}/api/generate";
 
-            using var client = new HttpClient();
             var payload = new
             {
                 model = settings.OllamaModel,
@@ -68,7 +81,7 @@ public class OllamaService
 
             var json = JsonSerializer.Serialize(payload);
             using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var response = await client.PostAsync(url, content);
+            using var response = await _httpClient.PostAsync(url, content);
             response.EnsureSuccessStatusCode();
 
             var body = await response.Content.ReadAsStringAsync();
@@ -94,10 +107,6 @@ public class OllamaService
             var endpoint = settings.OpenAiEndpoint.TrimEnd('/');
             var url = $"{endpoint}/chat/completions";
 
-            using var client = new HttpClient();
-            client.DefaultRequestHeaders.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", settings.OpenAiApiKey);
-
             var payload = new
             {
                 model = settings.OpenAiModel,
@@ -108,8 +117,14 @@ public class OllamaService
             };
 
             var json = JsonSerializer.Serialize(payload);
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var response = await client.PostAsync(url, content);
+            // 金鑰只掛在這一次的請求上：掛在共用 HttpClient 的預設標頭會跟著送到之後呼叫的其他端點
+            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json")
+            };
+            request.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", settings.OpenAiApiKey);
+            using var response = await _httpClient.SendAsync(request);
             var body = await response.Content.ReadAsStringAsync();
             response.EnsureSuccessStatusCode();
 
@@ -137,10 +152,6 @@ public class OllamaService
                 return "尚未設定 Claude API Key，請至 設定 > AI 模型 填入。";
             }
 
-            using var client = new HttpClient();
-            client.DefaultRequestHeaders.Add("x-api-key", settings.ClaudeApiKey);
-            client.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
-
             var payload = new
             {
                 model = settings.ClaudeModel,
@@ -152,8 +163,14 @@ public class OllamaService
             };
 
             var json = JsonSerializer.Serialize(payload);
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var response = await client.PostAsync("https://api.anthropic.com/v1/messages", content);
+            // 每次請求各自設定標頭：用預設標頭 Add 會在每次呼叫時重複累加，第二次起認證標頭就是錯的
+            using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages")
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json")
+            };
+            request.Headers.Add("x-api-key", settings.ClaudeApiKey);
+            request.Headers.Add("anthropic-version", "2023-06-01");
+            using var response = await _httpClient.SendAsync(request);
             var body = await response.Content.ReadAsStringAsync();
             response.EnsureSuccessStatusCode();
 
@@ -230,7 +247,8 @@ print(out)
             try { proc.WaitForExit(1000); } catch { }
             try { File.Delete(tempPath); } catch { }
 
-            if (!string.IsNullOrWhiteSpace(error))
+            // transformers 即使成功也會把警告寫到 stderr，因此以結束代碼判斷成敗
+            if (proc.HasExited && proc.ExitCode != 0)
             {
                 return $"本地模型執行錯誤: {error}";
             }
@@ -246,5 +264,15 @@ print(out)
     private class OllamaResponse
     {
         public string? response { get; set; }
+    }
+
+    /// <summary>釋放資源</summary>
+    public void Dispose()
+    {
+        if (_isDisposed) return;
+        _isDisposed = true;
+
+        _httpClient?.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

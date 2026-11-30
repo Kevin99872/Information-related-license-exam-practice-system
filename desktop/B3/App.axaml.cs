@@ -17,6 +17,8 @@ public partial class App : Application
     public Models.AppSettings CurrentSettings { get; private set; } = new Models.AppSettings();
 
     private readonly Services.LocalSettingsService _settingsService = new Services.LocalSettingsService();
+    private MainWindowViewModel? _mainWindowViewModel;
+
     public override void Initialize()
     {
         LoggerService.LogDebug("App.Initialize() 開始...");
@@ -50,12 +52,14 @@ public partial class App : Application
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                var vm = new MainWindowViewModel();
+                _mainWindowViewModel = new MainWindowViewModel();
                 var mainWindow = new MainWindow
                 {
-                    DataContext = vm,
+                    DataContext = _mainWindowViewModel,
                 };
                 desktop.MainWindow = mainWindow;
+                // 應用程式結束時釋放 MainWindowViewModel 資源
+                desktop.ShutdownRequested += (_, __) => _mainWindowViewModel?.Dispose();
                 LoggerService.LogDebug("主窗口創建成功");
             }
 

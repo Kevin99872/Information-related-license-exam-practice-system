@@ -18,7 +18,7 @@ namespace B3.ViewModels;
 /// 主窗口ViewModel - 協調各頁面的切換和全局狀態
 /// 職責: 管理當前顯示的視圖 切換不同功能頁面
 /// </summary>
-public partial class MainWindowViewModel : ViewModelBase
+public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
     /// <summary>側欄展開 / 收合寬度</summary>
     private const double ExpandedWidth = 224;
@@ -85,6 +85,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isNarrowWindow;
     private ExamViewModel? _trackedExamViewModel;
     private ExamResultViewModel? _trackedExamResultViewModel;
+    private IDisposable? _previousViewDisposable;
+    private bool _isDisposed;
 
     public MainWindowViewModel()
     {
@@ -101,6 +103,27 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             LoggerService.LogError("MainWindowViewModel 初始化失敗", ex);
         }
+    }
+
+    /// <summary>釋放資源（追蹤的 ViewModel 等）</summary>
+    public void Dispose()
+    {
+        if (_isDisposed) return;
+        _isDisposed = true;
+
+        LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+
+        // 釋放追蹤的 ExamViewModel 和 ExamResultViewModel
+        _trackedExamViewModel?.Dispose();
+        _trackedExamViewModel = null;
+        _trackedExamResultViewModel?.Dispose();
+        _trackedExamResultViewModel = null;
+
+        // 釋放舊的 CurrentView
+        _previousViewDisposable?.Dispose();
+        _previousViewDisposable = null;
+
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>切換側欄狀態</summary>
@@ -210,6 +233,13 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>目前頁面變更時同步導航鎖定狀態</summary>
     partial void OnCurrentViewChanged(object value)
     {
+        // 切換頁面時，釋放舊的 ViewModel 資源
+        _previousViewDisposable?.Dispose();
+        if (CurrentView is IDisposable disposable)
+        {
+            _previousViewDisposable = disposable;
+        }
+
         TrackExamViewModel(CurrentView as ExamViewModel);
         TrackExamResultViewModel(CurrentView as ExamResultViewModel);
 
@@ -469,5 +499,3 @@ public partial class NavItem : ObservableObject
         ShortTitle = string.IsNullOrWhiteSpace(value) ? string.Empty : value.Substring(0, 1);
     }
 }
-
-

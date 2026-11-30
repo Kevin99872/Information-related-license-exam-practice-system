@@ -167,8 +167,8 @@ public partial class HomeViewModel : ViewModelBase
         }
     }
 
-    /// <summary>「開始練習」按鈕的可執行狀態 - 需選取到一個考照類型</summary>
-    private static bool CanStartExam(ExamCard card) => card != null;
+    /// <summary>「開始練習」按鈕的可執行狀態 - 需選取到一個考照類型且父 ViewModel 已設定</summary>
+    private bool CanStartExam(ExamCard card) => card != null && _mainVM != null;
 
     partial void OnSelectedCardChanged(ExamCard? value)
     {
