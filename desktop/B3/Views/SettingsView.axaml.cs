@@ -54,6 +54,7 @@ public partial class SettingsView : UserControl
     {
         "Python" => "import sys\n\n@staticmethod\ndef solve(n: int) -> str:\n    \"\"\"計算總和\"\"\"\n    total = 0\n    for i in range(1, n + 1):  # 累加\n        total += i * 2.5\n    return f\"Sum: {total}\"\n\nif __name__ == '__main__':\n    print(solve(int(input())))",
         "C#" => "using System;\n\n#region Solution\npublic class Program\n{\n    /* 計算總和 */\n    public static void Main(string[] args)\n    {\n        int n = int.Parse(Console.ReadLine());\n        double total = 0;\n        for (var i = 1; i <= n; i++) // 累加\n            total += i * 2.5;\n        Console.WriteLine($\"Sum: {total}\");\n    }\n}\n#endregion",
+        "Java" => "import java.util.Scanner;\n\n/* 計算總和 */\n@SuppressWarnings(\"unused\")\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        double total = 0;\n        for (int i = 1; i <= n; i++) { // 累加\n            total += i * 2.5;\n        }\n        System.out.println(\"Sum: \" + total);\n    }\n}",
         _ => "#include <iostream>\nusing namespace std;\n\n/* 計算總和 */\nint main() {\n    int n;\n    cin >> n;\n    double total = 0;\n    for (int i = 1; i <= n; i++) { // 累加\n        total += i * 2.5;\n    }\n    cout << \"Sum: \" << total << endl;\n    return 0;\n}"
     };
 }

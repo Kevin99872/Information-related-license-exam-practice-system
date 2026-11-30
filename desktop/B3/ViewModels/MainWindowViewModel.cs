@@ -20,26 +20,20 @@ namespace B3.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private const double ExpandedWidth = 240;
-    private const double CollapsedWidth = 72;
+    /// <summary>側欄展開 / 收合寬度</summary>
+    private const double ExpandedWidth = 224;
+    private const double CollapsedWidth = 64;
 
-    /// <summary>滑動 + 淡化 組合頁面過渡</summary>
-    private static readonly IPageTransition SlideFadeTransition = CreateSlideFadeTransition();
+    /// <summary>側欄與視窗邊緣、內容之間的間距</summary>
+    private const double SidebarGap = 12;
 
     /// <summary>當前顯示的視圖</summary>
     [ObservableProperty]
     private object currentView = new object();
 
-    /// <summary>
-    /// 近乎即時的過渡 (設定頁使用)。
-    /// 不可用 null：TransitioningContentControl 的兩個容器會輪流使用，上一次淡出會把容器 Opacity 留在 0，
-    /// 沒有過渡時不會還原，導致設定頁整頁空白；極短的淡入可確保 Opacity 回到 1。
-    /// </summary>
-    private static readonly IPageTransition InstantTransition = new CrossFade(TimeSpan.FromMilliseconds(1));
-
-    /// <summary>目前頁面過渡效果 - 設定頁使用 InstantTransition，其他頁面為滑動 + 淡化</summary>
+    /// <summary>頁面過渡效果 - 全站共用線性淡入 (減少動畫時為直接切換)，見 ThemeService.PageTransition</summary>
     [ObservableProperty]
-    private IPageTransition? pageTransition = SlideFadeTransition;
+    private IPageTransition? pageTransition = ThemeService.PageTransition;
 
     /// <summary>主選單清單</summary>
     [ObservableProperty]
@@ -65,9 +59,20 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool isSidebarExpanded = true;
 
-    /// <summary>側欄寬度</summary>
+    /// <summary>側欄寬度 (含滑鼠移入時的暫時展開)</summary>
     [ObservableProperty]
     private double sidebarWidth = ExpandedWidth;
+
+    /// <summary>
+    /// 內容區左側保留給側欄的寬度 - 只隨「收合 / 展開」切換改變，滑鼠移入暫時展開時不變，
+    /// 讓側欄浮在內容上方，避免動畫的每一幀都讓整頁 (含程式編輯器) 重新排版
+    /// </summary>
+    [ObservableProperty]
+    private double sidebarReserveWidth = ExpandedWidth + SidebarGap * 2;
+
+    /// <summary>側欄是否以浮層方式覆蓋在內容上 (收合狀態下滑鼠移入)</summary>
+    [ObservableProperty]
+    private bool isSidebarOverlay;
 
     /// <summary>滑鼠是否停留側欄</summary>
     [ObservableProperty]
@@ -233,25 +238,14 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         IsSidebarExpanded = !IsSidebarCollapsed || IsSidebarHovering;
         SidebarWidth = IsSidebarExpanded ? ExpandedWidth : CollapsedWidth;
+        SidebarReserveWidth = (IsSidebarCollapsed ? CollapsedWidth : ExpandedWidth) + SidebarGap * 2;
+        IsSidebarOverlay = IsSidebarCollapsed && IsSidebarHovering;
     }
 
     /// <summary>設定側欄滑鼠狀態</summary>
     public void SetSidebarHover(bool isHovering)
     {
         IsSidebarHovering = isHovering;
-    }
-
-    /// <summary>建立滑動 + 淡化的組合過渡</summary>
-    private static IPageTransition CreateSlideFadeTransition()
-    {
-        var composite = new CompositePageTransition();
-        composite.PageTransitions.Add(new CrossFade(TimeSpan.FromMilliseconds(250)));
-        composite.PageTransitions.Add(new PageSlide(TimeSpan.FromMilliseconds(250), PageSlide.SlideAxis.Horizontal)
-        {
-            SlideInEasing = new CubicEaseOut(),
-            SlideOutEasing = new CubicEaseOut()
-        });
-        return composite;
     }
 
     /// <summary>切換顯示視圖</summary>
@@ -262,8 +256,6 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        // 設定頁幾乎直接顯示，其他頁面使用滑動 + 淡化
-        PageTransition = key == "settings" ? InstantTransition : SlideFadeTransition;
 
             object newView = key switch
             {
@@ -300,7 +292,6 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>從考試卡片啟動考試 - 由 HomeView 呼叫</summary>
     public async System.Threading.Tasks.Task StartExamFromCardAsync(ExamCard card)
     {
-        PageTransition = SlideFadeTransition;
         var examVM = new ExamViewModel();
         examVM.RequestHomeNavigation = () => NavigateTo("home");
         examVM.RequestResultNavigation = resultViewModel =>
@@ -324,7 +315,6 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     public void ShowProblemList()
     {
-        PageTransition = SlideFadeTransition;
         var vm = new ProblemListViewModel();
         vm.SetMainViewModel(this);
         CurrentView = vm;
@@ -334,7 +324,6 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>顯示匯入頁面</summary>
     public void ShowImport(Problem? problem = null)
     {
-        PageTransition = SlideFadeTransition;
         var vm = new ImportViewModel();
         if (problem != null)
         {

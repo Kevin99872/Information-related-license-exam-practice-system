@@ -286,6 +286,31 @@ public class LocalizationService : INotifyPropertyChanged
         ["JudgeOutput"] = ("判題輸出", "Judge Output"),
         ["NoSubmission"] = ("本次考試沒有提交記錄。", "No submissions in this exam."),
 
+        // 主題 / 樣式頁
+        ["ThemeGalleryDesc"] = ("點選縮圖立即套用，毛玻璃主題會透出桌面背景", "Click a preview to apply. Frosted themes let your desktop show through"),
+        ["ThemeTagAuto"] = ("自動", "Auto"),
+        ["ThemeTagGlass"] = ("毛玻璃", "Glass"),
+        ["ThemeTagDark"] = ("深色", "Dark"),
+        ["ThemeTagLight"] = ("淺色", "Light"),
+        ["EffectsTitle"] = ("視覺效果與效能", "Effects & Performance"),
+        ["TransparencyTitle"] = ("毛玻璃透明效果", "Frosted transparency"),
+        ["TransparencyDesc"] = ("毛玻璃主題使用 Windows 系統模糊；關閉後改為不透明底色，可節省 GPU", "Frosted themes use Windows system blur; turn off for an opaque background and lower GPU use"),
+        ["ReduceMotionTitle"] = ("減少動畫", "Reduce motion"),
+        ["ReduceMotionDesc"] = ("關閉頁面過渡、側欄展開與卡片縮放動畫", "Turns off page transitions, sidebar and card hover animations"),
+        ["ShowProgressDesc"] = ("在題庫卡片、考試與結算頁顯示完成度進度條", "Shows completion bars on bank cards, exams and results"),
+
+        // 首頁
+        ["GreetingMorning"] = ("早安，準備好開始練習了嗎？", "Good morning! Ready to practice?"),
+        ["GreetingAfternoon"] = ("午安，來一場模擬考吧", "Good afternoon! Time for a mock exam"),
+        ["GreetingEvening"] = ("晚安，今天也辛苦了", "Good evening! Keep up the good work"),
+        ["GreetingNight"] = ("夜深了，練習完記得休息", "It's late. Remember to rest after practicing"),
+        ["BankCountFmt"] = ("{0} 個題庫", "{0} banks"),
+        ["QuestionTotalFmt"] = ("共 {0} 題", "{0} questions"),
+
+        // 題庫頁刪除確認
+        ["DeleteProblemTitle"] = ("刪除題目", "Delete Problem"),
+        ["DeleteProblemConfirmFmt"] = ("確定要刪除題目「{0}」嗎？測試資料與作答紀錄會一併刪除，無法復原。", "Delete problem \"{0}\"? Its test cases and submissions will also be removed. This cannot be undone."),
+
         // 練習頁
         ["ProblemCountFmt"] = ("共 {0} 題", "{0} problems"),
         ["SelectProblemHint"] = ("從左側選擇題目開始練習", "Pick a problem on the left to start practicing"),
@@ -369,7 +394,7 @@ public class LocalizationService : INotifyPropertyChanged
         ["QuestionHubDesc"] = ("題目瀏覽與練習入口預留", "Placeholder for problem browsing and practice entry"),
 
         // 樣式頁
-        ["StyleSubtitle"] = ("樣式設定", "Style Settings"),
+        ["StyleSubtitle"] = ("主題、字體與視覺效果", "Themes, fonts and visual effects"),
         ["UiTheme"] = ("介面主題", "UI Theme"),
         ["FontAndSize"] = ("字體與大小", "Font & Size"),
         ["UiFont"] = ("介面字體", "UI Font"),
@@ -385,6 +410,6 @@ public class LocalizationService : INotifyPropertyChanged
         ["TagRecommended"] = ("推薦", "Featured"),
         ["TagHot"] = ("熱門", "Hot"),
         ["TagNew"] = ("新增", "New"),
-        ["PreviewSampleDesc"] = ("台灣學術能力測驗，涵蓋語文、數學、自然及社會科目模擬練習。", "Sample mock exam covering language, math, science and social studies."),
+        ["PreviewSampleDesc"] = ("TQC+ 程式語言 Python 模擬練習，涵蓋基本語法與流程控制。", "TQC+ Python mock practice covering basic syntax and control flow."),
     };
 }

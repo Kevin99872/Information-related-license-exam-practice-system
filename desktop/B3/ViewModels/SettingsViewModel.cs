@@ -62,7 +62,7 @@ public partial class SettingsViewModel : ViewModelBase
     private ObservableCollection<SyntaxColorItem> syntaxColorItems = new();
 
     /// <summary>預覽可選的程式語言</summary>
-    public ObservableCollection<string> SyntaxPreviewLanguages { get; } = new() { "Python", "C#", "C++" };
+    public ObservableCollection<string> SyntaxPreviewLanguages { get; } = new() { "Python", "C#", "C++", "Java" };
 
     /// <summary>預覽使用的程式語言</summary>
     [ObservableProperty]
@@ -462,6 +462,12 @@ public partial class SettingsViewModel : ViewModelBase
         ApplyToViewModel(settings);
         _settingsService.Save(settings);
         _suppressAutoSave = false;
+
+        // 立即套用 (主題、字體、介面語言)，不必重新啟動
+        if (Avalonia.Application.Current is B3.App app)
+        {
+            app.ApplySettings(settings);
+        }
     }
 
     private void PersistSettingsIfAllowed()

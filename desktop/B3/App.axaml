@@ -4,6 +4,7 @@
              x:Class="B3.App"
              xmlns:local="using:B3"
              xmlns:conv="using:B3.Converters"
+             xmlns:sys="using:System"
              RequestedThemeVariant="Dark">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -37,6 +38,13 @@
         <SolidColorBrush x:Key="IconBgBrush" Color="{StaticResource IconBgColor}"/>
         <SolidColorBrush x:Key="SoftPanelBrush" Color="{StaticResource SoftPanelColor}"/>
         <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource CardBorderColor}"/>
+        <!-- 以下資源由 ThemeService 依主題覆寫，此處僅為設計工具預覽用的預設值 -->
+        <SolidColorBrush x:Key="PageBgOpaqueBrush" Color="{StaticResource PageBgColor}"/>
+        <SolidColorBrush x:Key="SurfaceOpaqueBrush" Color="{StaticResource SurfaceColor}"/>
+        <SolidColorBrush x:Key="GlowABrush" Color="Transparent"/>
+        <SolidColorBrush x:Key="GlowBBrush" Color="Transparent"/>
+        <SolidColorBrush x:Key="HeroBrush" Color="{StaticResource SurfaceColor}"/>
+        <sys:Boolean x:Key="ShowProgress">True</sys:Boolean>
         <x:Double x:Key="GlobalFontSize">14</x:Double>
         <FontFamily x:Key="GlobalFontFamily">Segoe UI Variable Text, Microsoft JhengHei UI, Noto Sans TC</FontFamily>
         <!-- Spacing & radii -->
@@ -69,14 +77,9 @@
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
         <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml"/>
 
+        <!-- 視窗底色用不透明版本；毛玻璃主題由 MainWindow 改為透明並啟用系統模糊 -->
         <Style Selector="Window">
-            <Setter Property="Background" Value="{DynamicResource PageBgBrush}"/>
-            <!-- 主題切換時背景色平滑過渡 -->
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.25"/>
-                </Transitions>
-            </Setter>
+            <Setter Property="Background" Value="{DynamicResource PageBgOpaqueBrush}"/>
         </Style>
 
         <Style Selector="Window Grid">
@@ -87,12 +90,6 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="FontSize" Value="{DynamicResource GlobalFontSize}"/>
             <Setter Property="FontFamily" Value="{DynamicResource GlobalFontFamily}"/>
-            <!-- 主題切換時文字顏色平滑過渡 -->
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.25"/>
-                </Transitions>
-            </Setter>
         </Style>
 
         <Style Selector="TextBox">
@@ -135,20 +132,19 @@
             <Setter Property="FontWeight" Value="Medium"/>
         </Style>
 
+        <!-- 清單項目：底色畫在 PART_ContentPresenter (Fluent 範本)，以線性過渡淡入淡出 -->
         <Style Selector="ListBoxItem">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Padding" Value="6,4"/>
             <Setter Property="Margin" Value="0,2"/>
+        </Style>
+
+        <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.12"/>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.12"/>
                 </Transitions>
             </Setter>
-        </Style>
-
-        <Style Selector="ListBoxItem:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SoftPanelBrush}"/>
         </Style>
 
         <!-- 一般清單的選取 / hover 底色 (Fluent 的底色畫在 PART_ContentPresenter，需以 template 選擇器覆寫) -->
@@ -322,7 +318,7 @@
 
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
-            <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}"/>
+            <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="18"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -387,7 +383,7 @@
         <Style Selector="ProgressBar">
             <Setter Property="Transitions">
                 <Transitions>
-                    <DoubleTransition Property="Value" Duration="0:0:0.35" Easing="CubicEaseOut"/>
+                    <DoubleTransition Property="Value" Duration="0:0:0.3"/>
                 </Transitions>
             </Setter>
         </Style>
@@ -399,7 +395,7 @@
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="16"/>
             <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}"/>
         </Style>
@@ -550,6 +546,70 @@
         <Style Selector="ProgressBar">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
             <Setter Property="CornerRadius" Value="3"/>
+        </Style>
+
+        <!-- 「顯示進度條」設定只影響統計用進度條 (卡片完成度、考試進度)，不影響執行中的忙碌指示 -->
+        <Style Selector="ProgressBar.stat-progress">
+            <Setter Property="IsVisible" Value="{DynamicResource ShowProgress}"/>
+        </Style>
+
+        <!-- 減少動畫：取消懸停縮放 (MainWindow 依設定加上 reduce-motion 類別) -->
+        <Style Selector="Window.reduce-motion Button.card-button:pointerover, Window.reduce-motion Border.card:pointerover, Window.reduce-motion Button.primary:pointerover, Window.reduce-motion Button.primary:pressed">
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <ScaleTransform ScaleX="1" ScaleY="1"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 浮動側欄 -->
+        <Style Selector="Border.sidebar">
+            <Setter Property="Background" Value="{DynamicResource SidebarBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="10,14"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+        </Style>
+
+        <!-- 收合狀態下滑鼠移入：側欄浮在內容上方，改用不透明底色與陰影避免與內容重疊難讀 -->
+        <Style Selector="Border.sidebar.overlay">
+            <Setter Property="Background" Value="{DynamicResource SurfaceOpaqueBrush}"/>
+            <Setter Property="BoxShadow" Value="0 12 32 0 #40000000"/>
+        </Style>
+
+        <!-- 樣式頁主題縮圖 -->
+        <Style Selector="ListBox.theme-gallery ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,12,12"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+
+        <Style Selector="ListBox.theme-gallery ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.theme-gallery ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <Style Selector="ListBox.theme-gallery Border.theme-tile">
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        </Style>
+
+        <Style Selector="ListBox.theme-gallery ListBoxItem:pointerover Border.theme-tile">
+            <Setter Property="BorderBrush" Value="{DynamicResource MutedTextBrush}"/>
+        </Style>
+
+        <Style Selector="ListBox.theme-gallery ListBoxItem:selected Border.theme-tile">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+        </Style>
+
+        <Style Selector="ListBox.theme-gallery ListBoxItem Border.theme-check">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+
+        <Style Selector="ListBox.theme-gallery ListBoxItem:selected Border.theme-check">
+            <Setter Property="IsVisible" Value="True"/>
         </Style>
 
         <!-- Expander 展開內容淡入；外框與面板一致 -->

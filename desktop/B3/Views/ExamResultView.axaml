@@ -38,7 +38,7 @@
                     <TextBlock Text="{loc:Loc ExamResult}" Classes="muted"/>
                     <TextBlock Text="{Binding ScoreGrade}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}"/>
                     <TextBlock Classes="muted" FontSize="12" Text="{Binding ScorePercent, Converter={StaticResource LocFmt}, ConverterParameter=AccuracyFmt}"/>
-                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding ScorePercent}" Height="6" MinHeight="6" Width="180" HorizontalAlignment="Left"/>
+                    <ProgressBar Classes="stat-progress" Minimum="0" Maximum="100" Value="{Binding ScorePercent}" Height="6" MinHeight="6" Width="180" HorizontalAlignment="Left"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">

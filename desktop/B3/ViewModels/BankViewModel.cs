@@ -4,6 +4,7 @@ using B3.Data;
 using B3.Models;
 using B3.Services;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -21,6 +22,16 @@ public partial class BankViewModel : ViewModelBase
     private readonly UserSubmissionRepository _submissionRepo;
     private readonly ProblemImportService _importService = new();
     private MainWindowViewModel? _mainViewModel;
+
+    /// <summary>同一個 DbContext 不能同時執行兩個查詢 (例如載入中按「同步更新」)，以此排隊</summary>
+    private readonly System.Threading.SemaphoreSlim _dbGate = new(1, 1);
+
+    /// <summary>等待使用者確認刪除的題目 (不為 null 時顯示確認對話框)</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeleteConfirmVisible))]
+    private Problem? pendingDeleteProblem;
+
+    public bool IsDeleteConfirmVisible => PendingDeleteProblem != null;
 
     /// <summary>題庫統計</summary>
     [ObservableProperty]
@@ -106,17 +117,43 @@ public partial class BankViewModel : ViewModelBase
         bank.IsExpanded = !bank.IsExpanded;
     }
 
+    /// <summary>要求刪除題目 - 先顯示確認對話框 (刪除會連同測試資料與作答紀錄一併移除，無法復原)</summary>
     [RelayCommand]
-    public async Task DeleteProblemAsync(Problem? problem)
+    public void DeleteProblem(Problem? problem)
     {
+        PendingDeleteProblem = problem;
+    }
+
+    /// <summary>確認刪除</summary>
+    [RelayCommand]
+    public async Task ConfirmDeleteAsync()
+    {
+        var problem = PendingDeleteProblem;
+        PendingDeleteProblem = null;
         if (problem == null)
         {
             return;
         }
 
-        await _problemRepo.DeleteAsync(problem.ProblemId);
+        await _dbGate.WaitAsync();
+        try
+        {
+            await _problemRepo.DeleteAsync(problem.ProblemId);
+        }
+        finally
+        {
+            _dbGate.Release();
+        }
+
         StatusMessage = $"已刪除題目 {problem.ProblemCode}";
         await LoadAsync();
+    }
+
+    /// <summary>取消刪除</summary>
+    [RelayCommand]
+    public void CancelDelete()
+    {
+        PendingDeleteProblem = null;
     }
 
     [RelayCommand]
@@ -134,8 +171,24 @@ public partial class BankViewModel : ViewModelBase
     /// <summary>載入題庫統計</summary>
     private async Task LoadAsync()
     {
-        var problems = await _problemRepo.GetAllAsync();
-        var submissions = await _submissionRepo.GetAllAsync();
+        List<Problem> problems;
+        List<UserSubmission> submissions;
+        await _dbGate.WaitAsync();
+        try
+        {
+            problems = await _problemRepo.GetAllAsync();
+            submissions = await _submissionRepo.GetAllAsync();
+        }
+        catch (Exception ex)
+        {
+            LoggerService.LogError("載入題庫統計失敗", ex);
+            StatusMessage = $"載入失敗：{ex.Message}";
+            return;
+        }
+        finally
+        {
+            _dbGate.Release();
+        }
 
         TotalQuestionCount = problems.Count;
         LoadedBankCount = problems.Select(p => p.ExamType).Distinct().Count();

@@ -129,7 +129,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center"
                                    Text="{Binding ProblemCountText, Converter={StaticResource LocFmt}, ConverterParameter=ProblemNoFmt}"/>
-                        <ProgressBar Width="200" Height="6" MinHeight="6" VerticalAlignment="Center"
+                        <ProgressBar Classes="stat-progress" Width="200" Height="6" MinHeight="6" VerticalAlignment="Center"
                                      Minimum="0" Maximum="{Binding TotalProblems}" Value="{Binding CurrentProblemNumber}"/>
                     </StackPanel>
                 </StackPanel>

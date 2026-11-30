@@ -315,7 +315,11 @@ public partial class ExamViewModel : ViewModelBase
 
         // 考試種類選單由題庫動態組成 (不限於內建的 TQC / CPE / Leetcode)，
         // 否則卡片的種類不在選單內時，下拉選單會把 EditableExamType 清成 null
-        var counts = await _problemRepo.GetActiveCountByExamTypeAsync();
+        Dictionary<string, int> counts;
+        await using (var db = new ExamDbContext())
+        {
+            counts = await new ProblemRepository(db).GetActiveCountByExamTypeAsync();
+        }
         foreach (var type in counts.Keys.Append(card.ExamType))
         {
             if (!string.IsNullOrWhiteSpace(type) && !ExamTypes.Contains(type))
@@ -617,10 +621,13 @@ public partial class ExamViewModel : ViewModelBase
                 SubmittedAt = DateTime.Now
             };
 
-            // Attach Problem navigation for later display in results
-            submission.Problem = problem;
-
+            // 只以 ProblemId 存檔：題目實體來自另一個 DbContext，若先掛上導覽屬性，
+            // Add 會把題目也當成新資料寫入而造成主鍵衝突
             await _submissionRepo.SubmitAsync(submission);
+
+            // 存檔後脫離追蹤，再掛上題目供結算畫面顯示 (之後的 SaveChanges 不會再碰到它)
+            _dbContext.Entry(submission).State = Microsoft.EntityFrameworkCore.EntityState.Detached;
+            submission.Problem = problem;
             // 將提交加入本次考試的提交清單（放在最前面）
             ExamSubmissions.Insert(0, submission);
             AnsweredCount++;
@@ -866,18 +873,29 @@ public partial class ExamViewModel : ViewModelBase
     /// <summary>載入指定考試類型的題庫數量</summary>
     public async Task LoadQuestionBankInfoAsync(string examType)
     {
+        // 快速切換考試種類時，只採用最後一次查詢的結果
+        var version = ++_bankInfoVersion;
         var problems = await GetExamProblemsAsync(examType);
-        AvailableQuestionCount = problems.Count;
+        if (version == _bankInfoVersion)
+        {
+            AvailableQuestionCount = problems.Count;
+        }
     }
+
+    /// <summary>題庫數量查詢的版本號 (丟棄過期結果)</summary>
+    private int _bankInfoVersion;
 
     /// <summary>
     /// 取得指定考試類型可出題的題目：沒有任何測試資料的題目無法自動判題，優先排除；
     /// 若整個題庫都沒有測資則保留原清單 (交卷時會顯示「無法判題」)
     /// </summary>
-    private async Task<List<Problem>> GetExamProblemsAsync(string examType)
+    private static async Task<List<Problem>> GetExamProblemsAsync(string examType)
     {
-        var problems = await _problemRepo.GetByExamTypeAsync(examType);
-        var judgeableIds = await _testCaseRepo.GetProblemIdsWithTestCasesAsync();
+        // 每次查詢使用獨立的 DbContext：切換考試種類會在背景觸發查詢，
+        // 與開考流程共用同一個 DbContext 會因「同時進行兩個操作」而丟出例外，導致無法開始考試
+        await using var db = new ExamDbContext();
+        var problems = await new ProblemRepository(db).GetByExamTypeAsync(examType);
+        var judgeableIds = await new TestCaseRepository(db).GetProblemIdsWithTestCasesAsync();
         var judgeable = problems.Where(p => judgeableIds.Contains(p.ProblemId)).ToList();
         return judgeable.Count > 0 ? judgeable : problems;
     }

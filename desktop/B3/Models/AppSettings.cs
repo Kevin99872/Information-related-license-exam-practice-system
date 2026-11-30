@@ -65,8 +65,14 @@ public class AppSettings
     /// <summary>難度篩選</summary>
     public string Difficulty { get; set; } = "中等";
 
-    /// <summary>介面主題名稱</summary>
-    public string ThemeName { get; set; } = "藍色";
+    /// <summary>介面主題鍵值 (dark / light / system / glass-night ...，見 ThemeService.All；舊版中文名稱會自動轉換)</summary>
+    public string ThemeName { get; set; } = "dark";
+
+    /// <summary>毛玻璃主題是否使用視窗透明效果 (關閉可節省 GPU)</summary>
+    public bool EnableTransparency { get; set; } = true;
+
+    /// <summary>減少動畫 (關閉頁面過渡、側欄動畫與卡片懸停縮放)</summary>
+    public bool ReduceMotion { get; set; }
 
     /// <summary>介面字體</summary>
     public string FontFamily { get; set; } = "Segoe UI Variable Text, Microsoft JhengHei UI, Noto Sans TC";

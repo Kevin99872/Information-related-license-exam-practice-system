@@ -8,90 +8,122 @@
              x:Class="B3.Views.HomeView"
              x:DataType="vm:HomeViewModel">
 
+    <UserControl.Styles>
+        <!-- 主視覺上的統計膠囊 -->
+        <Style Selector="Border.chip">
+            <Setter Property="Background" Value="{DynamicResource SoftPanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="12,5"/>
+        </Style>
+        <Style Selector="Border.chip TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Styles>
+
     <ScrollViewer>
-        <StackPanel Spacing="24" Margin="0,6,0,6">
-            <Border Classes="panel" Padding="26">
-                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="6">
-                    <StackPanel Spacing="6">
-                        <TextBlock FontSize="24" FontWeight="Bold" Text="{loc:Loc QuickSim}"/>
-                        <TextBlock Classes="muted" Text="{loc:Loc QuickSimDesc}"/>
+        <StackPanel Spacing="22" Margin="0,0,0,6">
+            <!-- 主視覺：主色漸層 + 問候語 + 快速開始 -->
+            <Border Classes="panel" Padding="30,26" Background="{DynamicResource HeroBrush}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <StackPanel Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Classes="muted" Text="{Binding Greeting}"/>
+                        <TextBlock FontSize="30" FontWeight="Bold" Text="{loc:Loc QuickSim}"/>
+                        <TextBlock Classes="muted" Text="{loc:Loc QuickSimDesc}" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0" IsVisible="{Binding !HasNoBanks}">
+                            <Border Classes="chip">
+                                <TextBlock Text="{Binding BankCount, Converter={StaticResource LocFmt}, ConverterParameter=BankCountFmt}"/>
+                            </Border>
+                            <Border Classes="chip">
+                                <TextBlock Text="{Binding TotalQuestionCount, Converter={StaticResource LocFmt}, ConverterParameter=QuestionTotalFmt}"/>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <ComboBox MinWidth="200" IsVisible="{Binding !HasNoBanks}"
-                                  ItemsSource="{Binding AllCards}"
-                                  SelectedItem="{Binding SelectedCard}"
-                                  DisplayMemberBinding="{Binding Title}"/>
-                        <Button Content="{loc:Loc ImportBank}" Classes="ghost" Command="{Binding GoToImportCommand}"/>
-                        <Button Content="{loc:Loc StartPractice}" Classes="primary"
-                                Command="{Binding StartExamCommand}" CommandParameter="{Binding SelectedCard}"/>
-                    </StackPanel>
+                    <Border Grid.Column="1" Classes="subpanel" Padding="16" VerticalAlignment="Center" MinWidth="280">
+                        <StackPanel Spacing="10">
+                            <ComboBox HorizontalAlignment="Stretch" IsVisible="{Binding !HasNoBanks}"
+                                      ItemsSource="{Binding AllCards}"
+                                      SelectedItem="{Binding SelectedCard}"
+                                      DisplayMemberBinding="{Binding Title}"/>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Content="{loc:Loc ImportBank}" Classes="ghost" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center" Command="{Binding GoToImportCommand}"/>
+                                <Button Grid.Column="1" Content="{loc:Loc StartPractice}" Classes="primary" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Command="{Binding StartExamCommand}" CommandParameter="{Binding SelectedCard}"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
             <!-- 考照題庫列表 -->
-            <StackPanel Spacing="14">
-                <TextBlock Classes="section-title" FontSize="16" Text="{loc:Loc HotBanks}"/>
-                <TextBlock Classes="muted" Text="{loc:Loc HotBanksDesc}"/>
-
-            <Border Classes="panel" IsVisible="{Binding HasNoBanks}" Padding="40" MinHeight="240" HorizontalAlignment="Stretch">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="360">
-                    <Border Width="56" Height="56" Background="{DynamicResource IconBgBrush}" CornerRadius="28" HorizontalAlignment="Center">
-                        <Path Data="M7 1h2v7h3l-4 4-4-4h3zM2 13h12v2H2z" Width="22" Height="22" Stretch="Uniform"
-                              Fill="{DynamicResource PrimaryBrush}"/>
-                    </Border>
-                    <TextBlock FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" Text="{loc:Loc NoBanksTitle}"/>
-                    <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Text="{loc:Loc NoBanksDesc}"/>
-                    <Button Classes="primary" HorizontalAlignment="Center" Content="{loc:Loc ImportBank}" Command="{Binding GoToImportCommand}"/>
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="section-title" FontSize="17" Text="{loc:Loc HotBanks}"/>
+                    <TextBlock Classes="muted" Text="{loc:Loc HotBanksDesc}"/>
                 </StackPanel>
-            </Border>
 
-            <ItemsControl IsVisible="{Binding !HasNoBanks}" ItemsSource="{Binding AllCards}" HorizontalAlignment="Stretch">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Spacing="12"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Classes="card-button" Padding="0" Background="Transparent" BorderThickness="0"
-                            HorizontalAlignment="Stretch"
-                            Command="{Binding $parent[ItemsControl].DataContext.StartExamCommand}"
-                                CommandParameter="{Binding .}">
-                            <Border Classes="card" Margin="0" MinHeight="120" Padding="20">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                                    <Border Width="38" Height="38" Background="{DynamicResource IconBgBrush}" CornerRadius="9" VerticalAlignment="Top">
-                                        <Path Data="M8 1 1 4.5 8 8l7-3.5zM1 8l7 3.5L15 8v2.2l-7 3.5-7-3.5z" Width="18" Height="18" Stretch="Uniform"
-                                              Fill="{DynamicResource PrimaryBrush}"/>
-                                    </Border>
+                <Border Classes="panel" IsVisible="{Binding HasNoBanks}" Padding="40" MinHeight="240" HorizontalAlignment="Stretch">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="360">
+                        <Border Width="56" Height="56" Background="{DynamicResource IconBgBrush}" CornerRadius="28" HorizontalAlignment="Center">
+                            <Path Data="M7 1h2v7h3l-4 4-4-4h3zM2 13h12v2H2z" Width="22" Height="22" Stretch="Uniform"
+                                  Fill="{DynamicResource PrimaryBrush}"/>
+                        </Border>
+                        <TextBlock FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" Text="{loc:Loc NoBanksTitle}"/>
+                        <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Text="{loc:Loc NoBanksDesc}"/>
+                        <Button Classes="primary" HorizontalAlignment="Center" Content="{loc:Loc ImportBank}" Command="{Binding GoToImportCommand}"/>
+                    </StackPanel>
+                </Border>
 
-                                    <StackPanel Grid.Column="1" Spacing="10">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                            <TextBlock VerticalAlignment="Center" FontWeight="Bold" Text="{Binding Title}"/>
-                                            <Border Grid.Column="1" HorizontalAlignment="Right" Padding="8,3" Background="{DynamicResource TagBgBrush}" CornerRadius="10"
+                <!-- 題庫卡片：雙欄排列 -->
+                <ItemsControl IsVisible="{Binding !HasNoBanks}" ItemsSource="{Binding AllCards}" HorizontalAlignment="Stretch">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ExamCard">
+                            <Button Classes="card-button" Padding="0" Margin="0,0,12,12" Background="Transparent" BorderThickness="0"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                    Command="{Binding $parent[ItemsControl].((vm:HomeViewModel)DataContext).StartExamCommand}"
+                                    CommandParameter="{Binding .}">
+                                <Border Classes="card" Padding="20">
+                                    <StackPanel Spacing="12">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Border Width="42" Height="42" Background="{DynamicResource IconBgBrush}" CornerRadius="11">
+                                                <Path Data="M8 1 1 4.5 8 8l7-3.5zM1 8l7 3.5L15 8v2.2l-7 3.5-7-3.5z" Width="18" Height="18" Stretch="Uniform"
+                                                      Fill="{DynamicResource PrimaryBrush}"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock FontWeight="Bold" FontSize="16" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Classes="muted" FontSize="12" Text="{Binding ExamType}"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="2" Classes="tag accent" VerticalAlignment="Top"
                                                     IsVisible="{Binding Tag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                                <TextBlock FontSize="10" Text="{Binding Tag}"/>
+                                                <TextBlock Text="{Binding Tag}"/>
                                             </Border>
                                         </Grid>
 
-                                        <TextBlock TextWrapping="Wrap" Classes="muted" Text="{Binding Description}" MaxLines="2"/>
+                                        <TextBlock TextWrapping="Wrap" Classes="muted" Text="{Binding Description}" MaxLines="2" TextTrimming="CharacterEllipsis"/>
 
-                                        <StackPanel Orientation="Horizontal" Spacing="14">
-                                            <TextBlock Text="{Binding QuestionCount, Converter={StaticResource LocFmt}, ConverterParameter=QuestionsFmt}"/>
-                                            <TextBlock Text="{Binding DurationMinutes, Converter={StaticResource LocFmt}, ConverterParameter=MinutesFmt}"/>
-                                        </StackPanel>
+                                        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="14">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding QuestionCount, Converter={StaticResource LocFmt}, ConverterParameter=QuestionsFmt}"/>
+                                            <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding DurationMinutes, Converter={StaticResource LocFmt}, ConverterParameter=MinutesFmt}"/>
+                                            <TextBlock Grid.Column="2" Classes="muted" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       Text="{Binding ProgressPercent, Converter={StaticResource LocFmt}, ConverterParameter=CompletedFmt}"/>
+                                        </Grid>
+                                        <ProgressBar Classes="stat-progress" Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" Height="6" MinHeight="6"/>
                                     </StackPanel>
-
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="8" MinWidth="160">
-                                        <TextBlock Grid.Column="1" Classes="muted" HorizontalAlignment="Right" Text="{Binding ProgressPercent, Converter={StaticResource LocFmt}, ConverterParameter=CompletedFmt}"/>
-                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" Height="6" Width="150"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

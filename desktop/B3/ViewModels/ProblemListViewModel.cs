@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using B3.Models;
 using B3.Data;
 using B3.Services;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System;
 using System.Linq;
@@ -141,16 +142,26 @@ public partial class ProblemListViewModel : ViewModelBase
         await LoadProblemsAsync();
     }
 
-    /// <summary>從數據庫載入題目 支援篩選</summary>
+    /// <summary>資料庫中的全部題目 (只在載入 / 重新整理時查詢一次，篩選在記憶體進行)</summary>
+    private List<Problem> _allProblems = new();
+
+    /// <summary>上一個載入到編輯器的題目，重新選回同一題時不重設程式碼</summary>
+    private int? _workspaceProblemId;
+
+    /// <summary>
+    /// 從資料庫載入題目後套用篩選。
+    /// 篩選條件改變時只重新篩選，不再查詢資料庫：
+    /// 舊做法每次按鍵都對同一個 DbContext 發出查詢，前一個查詢未完成時會丟出例外，清單停在舊結果
+    /// </summary>
     public async Task LoadProblemsAsync()
     {
         IsLoading = true;
         try
         {
-            var allProblems = await _problemRepo.GetAllAsync();
+            _allProblems = await _problemRepo.GetAllAsync();
 
             // 依題庫內容補齊考照類型選項 (只新增不移除，避免打斷目前的選取)
-            foreach (var type in allProblems.Select(p => p.ExamType).Distinct().OrderBy(t => t))
+            foreach (var type in _allProblems.Select(p => p.ExamType).Distinct().OrderBy(t => t))
             {
                 if (!string.IsNullOrWhiteSpace(type) && !ExamTypeOptions.Contains(type))
                 {
@@ -158,58 +169,18 @@ public partial class ProblemListViewModel : ViewModelBase
                 }
             }
 
-            // 預設的 TQC 不存在時改顯示全部，避免一進頁面就是空清單
-            if (SelectedExamType == "TQC" && allProblems.Count > 0 && allProblems.All(p => p.ExamType != "TQC"))
+            // 預設的 TQC 不存在時改顯示全部，避免一進頁面就是空清單 (變更會觸發 ApplyFilter)
+            if (SelectedExamType == "TQC" && _allProblems.Count > 0 && _allProblems.All(p => p.ExamType != "TQC"))
             {
                 SelectedExamType = "All";
                 return;
             }
 
-            // 按考照類型篩選
-            if (!string.IsNullOrEmpty(SelectedExamType) && SelectedExamType != "All")
-            {
-                allProblems = allProblems
-                    .Where(p => p.ExamType == SelectedExamType)
-                    .ToList();
-            }
-
-            // 按狀態篩選
-            if (!string.IsNullOrEmpty(SelectedStatus) && SelectedStatus != "All")
-            {
-                allProblems = allProblems
-                    .Where(p => p.Status == SelectedStatus)
-                    .ToList();
-            }
-
-            // 按難度篩選 (All, 簡單=1, 中等=2, 困難=3)
-            if (!string.IsNullOrEmpty(SelectedDifficulty) && SelectedDifficulty != "All")
-            {
-                int diff = SelectedDifficulty switch
-                {
-                    "簡單" => 1,
-                    "中等" => 2,
-                    "困難" => 3,
-                    _ => -1
-                };
-
-                if (diff > 0)
-                {
-                    allProblems = allProblems
-                        .Where(p => p.Difficulty == diff)
-                        .ToList();
-                }
-            }
-
-            // 按關鍵字搜尋
-            if (!string.IsNullOrEmpty(SearchKeyword))
-            {
-                allProblems = allProblems
-                    .Where(p => p.Title.Contains(SearchKeyword, StringComparison.OrdinalIgnoreCase)
-                             || p.ProblemCode.Contains(SearchKeyword, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-            }
-
-            Problems = new ObservableCollection<Problem>(allProblems);
+            ApplyFilter();
+        }
+        catch (Exception ex)
+        {
+            LoggerService.LogError("載入題目失敗", ex);
         }
         finally
         {
@@ -217,7 +188,55 @@ public partial class ProblemListViewModel : ViewModelBase
         }
     }
 
-    /// <summary>篩選條件變更時重新載入</summary>
+    /// <summary>依目前條件篩選題目，並盡量保留原本的選取</summary>
+    private void ApplyFilter()
+    {
+        IEnumerable<Problem> query = _allProblems;
+
+        // 按考照類型篩選
+        if (!string.IsNullOrEmpty(SelectedExamType) && SelectedExamType != "All")
+        {
+            query = query.Where(p => p.ExamType == SelectedExamType);
+        }
+
+        // 按狀態篩選
+        if (!string.IsNullOrEmpty(SelectedStatus) && SelectedStatus != "All")
+        {
+            query = query.Where(p => p.Status == SelectedStatus);
+        }
+
+        // 按難度篩選 (All, 簡單=1, 中等=2, 困難=3)
+        var diff = SelectedDifficulty switch
+        {
+            "簡單" => 1,
+            "中等" => 2,
+            "困難" => 3,
+            _ => -1
+        };
+        if (diff > 0)
+        {
+            query = query.Where(p => p.Difficulty == diff);
+        }
+
+        // 按關鍵字搜尋 (題號或標題，不分大小寫)
+        var keyword = SearchKeyword?.Trim();
+        if (!string.IsNullOrEmpty(keyword))
+        {
+            query = query.Where(p => p.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                                  || p.ProblemCode.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var selected = SelectedProblem;
+        Problems = new ObservableCollection<Problem>(query);
+
+        // 換清單後 ListBox 可能把選取清成 null；仍在清單中就選回去
+        if (selected != null && Problems.Contains(selected))
+        {
+            SelectedProblem = selected;
+        }
+    }
+
+    /// <summary>篩選條件變更時重新篩選</summary>
     partial void OnSelectedExamTypeChanged(string value)
     {
         // 下拉選單重建項目時可能短暫寫回 null，忽略之
@@ -226,23 +245,24 @@ public partial class ProblemListViewModel : ViewModelBase
             return;
         }
 
-        _ = LoadProblemsAsync();
+        ApplyFilter();
     }
 
-    partial void OnSelectedDifficultyChanged(string value)
-    {
-        _ = LoadProblemsAsync();
-    }
+    partial void OnSelectedDifficultyChanged(string value) => ApplyFilter();
 
-    partial void OnSelectedStatusChanged(string value)
-    {
-        _ = LoadProblemsAsync();
-    }
+    partial void OnSelectedStatusChanged(string value) => ApplyFilter();
 
     partial void OnSelectedProblemChanged(Problem? value)
     {
-        // 當選取題目改變時，載入其解法程式碼到編輯器（沒有則用範例程式），並清掉上一題的自訂檔案
-        Workspace.Reset(SelectedLanguage, value?.SolutionCode);
+        // 清單重建造成的暫時 null，或重新選回同一題時，保留編輯中的程式碼
+        if (value == null || value.ProblemId == _workspaceProblemId)
+        {
+            return;
+        }
+
+        // 選到新題目：載入其解法程式碼到編輯器（沒有則用範例程式），並清掉上一題的自訂檔案
+        _workspaceProblemId = value.ProblemId;
+        Workspace.Reset(SelectedLanguage, value.SolutionCode);
         CompilerOutput = string.Empty;
         EditorStatusText = string.Empty;
     }
@@ -256,10 +276,7 @@ public partial class ProblemListViewModel : ViewModelBase
         }
     }
 
-    partial void OnSearchKeywordChanged(string value)
-    {
-        _ = LoadProblemsAsync();
-    }
+    partial void OnSearchKeywordChanged(string value) => ApplyFilter();
 
     /// <summary>新增題目</summary>
     public async Task AddProblemAsync(Problem problem)

@@ -4,105 +4,164 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:B3.ViewModels"
              xmlns:loc="using:B3.Localization"
-             mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="700"
+             mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="760"
              x:Class="B3.Views.StyleView"
              x:DataType="vm:StyleViewModel">
 
     <Grid RowDefinitions="Auto,*" RowSpacing="16">
-        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-            <TextBlock Classes="page-title" Text="{loc:Loc NavStyle}"/>
-            <TextBlock Grid.Row="1" Classes="muted" Text="{loc:Loc StyleSubtitle}"/>
-
-            <StackPanel Grid.Column="1" Grid.RowSpan="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Content="{loc:Loc RestoreDefaults}" Classes="ghost" Name="RestoreButton" Click="OnRestoreClicked"/>
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="page-title" Text="{loc:Loc NavStyle}"/>
+                <TextBlock Classes="muted" Text="{loc:Loc StyleSubtitle}"/>
             </StackPanel>
+            <Button Grid.Column="1" Content="{loc:Loc RestoreDefaults}" Classes="ghost" VerticalAlignment="Center"
+                    Command="{Binding RestoreDefaultsCommand}"/>
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="360,*" ColumnSpacing="20">
-            <StackPanel Spacing="16">
-                <Border Classes="panel">
-                    <StackPanel Spacing="12">
-                        <TextBlock FontWeight="Bold" Text="{loc:Loc UiTheme}"/>
-                        <ListBox ItemsSource="{Binding Themes, Mode=OneWay}" SelectedItem="{Binding SelectedTheme, Mode=TwoWay}">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock VerticalAlignment="Center" Margin="6,4" Text="{Binding Name}"/>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+        <Grid Grid.Row="1" ColumnDefinitions="*,320" ColumnSpacing="16">
+            <!-- 主題畫廊 -->
+            <Border Classes="panel" Padding="18,16,6,6">
+                <Grid RowDefinitions="Auto,*" RowSpacing="12">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="section-title" Text="{loc:Loc UiTheme}"/>
+                        <TextBlock Classes="muted" FontSize="12" Text="{loc:Loc ThemeGalleryDesc}"/>
                     </StackPanel>
-                </Border>
 
-                <Border Classes="panel">
-                    <StackPanel Spacing="12">
-                        <TextBlock FontWeight="Bold" Text="{loc:Loc FontAndSize}"/>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="{loc:Loc UiFont}" VerticalAlignment="Center" MinWidth="64"/>
-                            <ComboBox Width="230" SelectedItem="{Binding FontFamily, Mode=TwoWay}">
-                                <x:String>Segoe UI Variable Text, Microsoft JhengHei UI, Noto Sans TC</x:String>
-                                <x:String>Segoe UI Variable Text, Noto Sans TC</x:String>
-                                <x:String>Microsoft JhengHei UI, Noto Sans TC</x:String>
-                            </ComboBox>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="{loc:Loc FontSize}" VerticalAlignment="Center" MinWidth="64"/>
-                            <NumericUpDown Width="130" Minimum="10" Maximum="20" FormatString="0" Value="{Binding FontSize, Mode=TwoWay}"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
+                    <ListBox Grid.Row="1" Classes="theme-gallery" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+                             Background="Transparent" BorderThickness="0" Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ThemeOption">
+                                <Border Classes="theme-tile" Width="196" CornerRadius="12" ClipToBounds="True" ToolTip.Tip="{Binding Description}">
+                                    <StackPanel>
+                                        <!-- 迷你介面預覽：以該主題的顏色畫出側欄、面板與主色 -->
+                                        <Panel Height="104" Background="{Binding PageBrush}">
+                                            <Ellipse Width="150" Height="150" Fill="{Binding GlowBrush}" Opacity="0.9"
+                                                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-60,-50,0"/>
+                                            <Grid ColumnDefinitions="38,*" Margin="8">
+                                                <Border Background="{Binding SidebarBrush}" BorderBrush="{Binding BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                                    <StackPanel Spacing="5" Margin="6,8">
+                                                        <Border Height="6" CornerRadius="3" Background="{Binding PrimaryBrush}"/>
+                                                        <Border Height="4" CornerRadius="2" Background="{Binding MutedBrush}" Opacity="0.6"/>
+                                                        <Border Height="4" CornerRadius="2" Background="{Binding MutedBrush}" Opacity="0.6"/>
+                                                        <Border Height="4" CornerRadius="2" Background="{Binding MutedBrush}" Opacity="0.6"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Grid.Column="1" Margin="6,0,0,0" Background="{Binding SurfaceBrush}"
+                                                        BorderBrush="{Binding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8">
+                                                    <StackPanel Spacing="5">
+                                                        <Border Height="6" Width="70" HorizontalAlignment="Left" CornerRadius="3" Background="{Binding TextBrush}"/>
+                                                        <Border Height="4" Width="96" HorizontalAlignment="Left" CornerRadius="2" Background="{Binding MutedBrush}" Opacity="0.7"/>
+                                                        <Border Height="4" Width="60" HorizontalAlignment="Left" CornerRadius="2" Background="{Binding MutedBrush}" Opacity="0.7"/>
+                                                        <Border Height="14" Width="44" HorizontalAlignment="Left" CornerRadius="4" Margin="0,6,0,0" Background="{Binding PrimaryBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
 
-                <Border Classes="panel">
-                    <StackPanel Spacing="12">
-                        <TextBlock FontWeight="Bold" Text="{loc:Loc OtherOptions}"/>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="{loc:Loc ShowProgressBar}" VerticalAlignment="Center"/>
-                            <ToggleSwitch IsChecked="{Binding ShowProgress, Mode=TwoWay}"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
+                                            <!-- 選取勾勾 -->
+                                            <Border Classes="theme-check" Width="22" Height="22" CornerRadius="11" Background="{DynamicResource PrimaryBrush}"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8">
+                                                <Path Data="M2 8.5 6 12.5 14 4.5" Stroke="White" StrokeThickness="2.2" Width="11" Height="11" Stretch="Uniform"/>
+                                            </Border>
+                                        </Panel>
 
-            <Border Classes="panel" Grid.Column="1">
-                <StackPanel Spacing="12">
-                    <TextBlock FontWeight="Bold" Text="{loc:Loc LivePreview}"/>
-                    <Border Background="{DynamicResource SoftPanelBrush}" CornerRadius="10" Padding="12">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <Border Width="28" Height="28" CornerRadius="6" Background="{DynamicResource IconBgBrush}"/>
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="Bold" Text="TQC+Python"/>
-                                <Border Grid.Column="1" HorizontalAlignment="Right" Background="{DynamicResource TagBgBrush}" Padding="6,2" CornerRadius="10">
-                                    <TextBlock FontSize="10" Text="{loc:Loc TagRecommended}"/>
+                                        <StackPanel Spacing="2" Margin="12,10,12,12">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <Border Grid.Column="1" Classes="tag" Padding="6,1">
+                                                    <TextBlock Text="{Binding Category}" FontSize="10"/>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Text="{Binding Description}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </Border>
-                            </Grid>
-                            <TextBlock Classes="muted" Text="{loc:Loc PreviewSampleDesc}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="1,240 題"/>
-                                <TextBlock Text="180 分鐘"/>
-                            </StackPanel>
-                            <ProgressBar Minimum="0" Maximum="100" Value="34" Height="6"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- 右側：字體與效果 -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16">
+                    <Border Classes="panel">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="section-title" Text="{loc:Loc FontAndSize}"/>
                             <StackPanel Spacing="4">
-                                <TextBlock Classes="muted" Text="{loc:Loc CurrentSummary}"/>
-                                <TextBlock Text="{Binding SelectedTheme.Name, Converter={StaticResource LocFmt}, ConverterParameter=ThemeFmt}"/>
-                                <TextBlock Text="{Binding FontFamily, Converter={StaticResource LocFmt}, ConverterParameter=FontFmt}"/>
-                                <TextBlock Text="{Binding FontSize, Converter={StaticResource LocFmt}, ConverterParameter=FontSizeFmt}"/>
-                                <TextBlock Text="{Binding ShowProgress, Converter={StaticResource LocFmt}, ConverterParameter=ShowProgressFmt}"/>
+                                <TextBlock Text="{loc:Loc UiFont}" Classes="muted" FontSize="12"/>
+                                <ComboBox HorizontalAlignment="Stretch" SelectedItem="{Binding FontFamily, Mode=TwoWay}">
+                                    <x:String>Segoe UI Variable Text, Microsoft JhengHei UI, Noto Sans TC</x:String>
+                                    <x:String>Segoe UI Variable Text, Noto Sans TC</x:String>
+                                    <x:String>Microsoft JhengHei UI, Noto Sans TC</x:String>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{loc:Loc FontSize}" Classes="muted" FontSize="12"/>
+                                <NumericUpDown Minimum="10" Maximum="20" FormatString="0" Value="{Binding FontSize, Mode=TwoWay}"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Border Background="{DynamicResource TagBgBrush}" Padding="8,4" CornerRadius="14">
-                            <TextBlock FontSize="10" Text="{loc:Loc TagHot}"/>
-                        </Border>
-                        <Border Background="{DynamicResource TagBgBrush}" Padding="8,4" CornerRadius="14">
-                            <TextBlock FontSize="10" Text="{loc:Loc TagRecommended}"/>
-                        </Border>
-                        <Border Background="{DynamicResource TagBgBrush}" Padding="8,4" CornerRadius="14">
-                            <TextBlock FontSize="10" Text="{loc:Loc TagNew}"/>
-                        </Border>
-                    </StackPanel>
+                    <Border Classes="panel">
+                        <StackPanel Spacing="14">
+                            <TextBlock Classes="section-title" Text="{loc:Loc EffectsTitle}"/>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{loc:Loc TransparencyTitle}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{loc:Loc TransparencyDesc}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableTransparency}" OnContent="" OffContent="" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{loc:Loc ReduceMotionTitle}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{loc:Loc ReduceMotionDesc}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding ReduceMotion}" OnContent="" OffContent="" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{loc:Loc ShowProgressBar}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{loc:Loc ShowProgressDesc}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowProgress}" OnContent="" OffContent="" VerticalAlignment="Center"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 即時預覽：使用目前套用的主題資源 -->
+                    <Border Classes="panel">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="section-title" Text="{loc:Loc LivePreview}"/>
+                            <Border Classes="subpanel" Padding="12">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock FontWeight="Bold" Text="TQC+ Python"/>
+                                        <Border Grid.Column="1" Classes="tag accent">
+                                            <TextBlock Text="{loc:Loc TagRecommended}"/>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{loc:Loc PreviewSampleDesc}"/>
+                                    <ProgressBar Classes="stat-progress" Minimum="0" Maximum="100" Value="34" Height="6" MinHeight="6"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="primary" Content="{loc:Loc StartPractice}"/>
+                                        <Button Classes="ghost" Content="{loc:Loc Cancel}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </UserControl>

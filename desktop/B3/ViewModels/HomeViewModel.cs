@@ -32,6 +32,23 @@ public partial class HomeViewModel : ViewModelBase
     [ObservableProperty]
     private bool hasNoBanks;
 
+    /// <summary>可用的題庫數量 (首頁主視覺的統計)</summary>
+    [ObservableProperty]
+    private int bankCount;
+
+    /// <summary>所有題庫可出題的題目總數</summary>
+    [ObservableProperty]
+    private int totalQuestionCount;
+
+    /// <summary>依時段問候 (早安 / 午安 / 晚安)</summary>
+    public string Greeting => B3.Localization.LocalizationService.T(DateTime.Now.Hour switch
+    {
+        < 5 => "GreetingNight",
+        < 12 => "GreetingMorning",
+        < 18 => "GreetingAfternoon",
+        _ => "GreetingEvening"
+    });
+
     private bool _cardsLoaded;
 
     /// <summary>
@@ -104,6 +121,8 @@ public partial class HomeViewModel : ViewModelBase
         {
             AllCards = all;
             HasNoBanks = all.Count == 0;
+            BankCount = all.Count;
+            TotalQuestionCount = all.Sum(card => card.QuestionCount);
             SelectedCard = all.FirstOrDefault();
         });
     }

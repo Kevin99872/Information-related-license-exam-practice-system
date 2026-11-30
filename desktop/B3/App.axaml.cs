@@ -87,84 +87,8 @@ public partial class App : Application
             Resources["GlobalFontFamily"] = new Avalonia.Media.FontFamily(settings.FontFamily ?? string.Empty);
             Resources["ShowProgress"] = settings.ShowProgress;
 
-            // apply theme colors for 深色 / 淺色; 系統設定 = 不改變（保留預設或先前值）
-            if (!string.IsNullOrWhiteSpace(settings.ThemeName))
-            {
-                if (settings.ThemeName == "淺色")
-                {
-                    RequestedThemeVariant = ThemeVariant.Light;
-                    // light theme colors
-                    Resources["PrimaryColor"] = Avalonia.Media.Color.Parse("#2563EB");
-                    Resources["PrimaryDarkColor"] = Avalonia.Media.Color.Parse("#1D4ED8");
-                    Resources["SurfaceColor"] = Avalonia.Media.Color.Parse("#FFFFFF");
-                    Resources["PageBgColor"] = Avalonia.Media.Color.Parse("#F3F4F6");
-                    Resources["SidebarBgColor"] = Avalonia.Media.Color.Parse("#F8FAFC");
-                    Resources["MutedTextColor"] = Avalonia.Media.Color.Parse("#6B7280");
-                    Resources["TextColor"] = Avalonia.Media.Color.Parse("#111827");
-                    Resources["TagBgColor"] = Avalonia.Media.Color.Parse("#EEF2FF");
-                    Resources["TagAltBgColor"] = Avalonia.Media.Color.Parse("#F8FAFF");
-                    Resources["IconBgColor"] = Avalonia.Media.Color.Parse("#F1F5F9");
-                    Resources["SoftPanelColor"] = Avalonia.Media.Color.Parse("#FFFFFF");
-                    Resources["CardBorderColor"] = Avalonia.Media.Color.Parse("#E5E7EB");
-                }
-                else if (settings.ThemeName == "深色")
-                {
-                    RequestedThemeVariant = ThemeVariant.Dark;
-                    // dark theme (original defaults)
-                    Resources["PrimaryColor"] = Avalonia.Media.Color.Parse("#4C7ED6");
-                    Resources["PrimaryDarkColor"] = Avalonia.Media.Color.Parse("#355AA5");
-                    Resources["SurfaceColor"] = Avalonia.Media.Color.Parse("#151A23");
-                    Resources["PageBgColor"] = Avalonia.Media.Color.Parse("#0F131A");
-                    Resources["SidebarBgColor"] = Avalonia.Media.Color.Parse("#121823");
-                    Resources["MutedTextColor"] = Avalonia.Media.Color.Parse("#A1A8B3");
-                    Resources["TextColor"] = Avalonia.Media.Color.Parse("#E6E9EE");
-                    Resources["TagBgColor"] = Avalonia.Media.Color.Parse("#1E2A3D");
-                    Resources["TagAltBgColor"] = Avalonia.Media.Color.Parse("#222036");
-                    Resources["IconBgColor"] = Avalonia.Media.Color.Parse("#1B2434");
-                    Resources["SoftPanelColor"] = Avalonia.Media.Color.Parse("#121720");
-                    Resources["CardBorderColor"] = Avalonia.Media.Color.Parse("#1F2633");
-                }
-                else
-                {
-                    RequestedThemeVariant = ThemeVariant.Default;
-                    // 系統設定 - 保留系統主題
-                }
-
-                // Update brushes from colors
-                try
-                {
-                    UpdateBrush("PrimaryColor", "PrimaryBrush");
-                    UpdateBrush("PrimaryDarkColor", "PrimaryDarkBrush");
-                    UpdateBrush("SurfaceColor", "SurfaceBrush");
-                    UpdateBrush("PageBgColor", "PageBgBrush");
-                    UpdateBrush("SidebarBgColor", "SidebarBgBrush");
-                    UpdateBrush("MutedTextColor", "MutedTextBrush");
-                    UpdateBrush("TextColor", "TextBrush");
-                    UpdateBrush("TagBgColor", "TagBgBrush");
-                    UpdateBrush("TagAltBgColor", "TagAltBgBrush");
-                    UpdateBrush("IconBgColor", "IconBgBrush");
-                    UpdateBrush("SoftPanelColor", "SoftPanelBrush");
-                    UpdateBrush("CardBorderColor", "CardBorderBrush");
-                    // Fluent Expander 的標題列底色 / 外框跟著主題走 (預設在深色主題為純黑)
-                    UpdateBrush("SurfaceColor", "ExpanderHeaderBackground");
-                    UpdateBrush("CardBorderColor", "ExpanderHeaderBorderBrush");
-                    UpdateBrush("CardBorderColor", "ExpanderContentBorderBrush");
-                }
-                catch (Exception ex)
-                {
-                    LoggerService.LogError("更新 Brush 資源失敗", ex);
-                }
-
-                // 依色彩資源建立對應的 Brush；資源不存在或型別不符時保持原值
-                void UpdateBrush(string colorKey, string brushKey)
-                {
-                    if (Resources[colorKey] is Avalonia.Media.Color color)
-                    {
-                        Resources[brushKey] = new Avalonia.Media.SolidColorBrush(color);
-                    }
-                }
-            }
-
+            // 主題、毛玻璃與動畫設定 (調色盤定義於 ThemeService.All)
+            ThemeService.Apply(this, settings);
         }
         catch (Exception ex)
         {
