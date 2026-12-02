@@ -112,6 +112,10 @@ public sealed class CodeJudgeService : IDisposable
         }
     }
 
+    /// <summary>組出 g++ 編譯參數 (Windows 使用靜態連結)</summary>
+    private static string BuildCppArgs(string sources, string exePath, bool useStatic) =>
+        $"{sources} -std=c++17 -O2{(useStatic ? " -static" : string.Empty)} -o \"{exePath}\"";
+
     /// <summary>
     /// 執行C++程式碼並返回輸出結果 (其他 .cpp / .cc / .c 檔會一併編譯)
     /// </summary>
@@ -137,14 +141,28 @@ public sealed class CodeJudgeService : IDisposable
                 }
             }
 
-            var compileArgs = $"{sources} -std=c++17 -O2 -o \"{exePath}\"";
-            var compileOutput = await RunProcessAsync(settings.CppCompilerPath, compileArgs, string.Empty, workDir, CompiledTimeoutMs);
+            // Windows 的 MinGW 預設動態連結，編出的程式執行時需要 libstdc++-6.dll 等檔案，
+            // 這些 DLL 在編譯器目錄、不在 PATH 上，程式會直接啟動失敗且沒有任何輸出。
+            // 因此優先靜態連結 (-static，執行檔可獨立執行)
+            var useStatic = OperatingSystem.IsWindows();
+            var compileOutput = await RunProcessAsync(settings.CppCompilerPath, BuildCppArgs(sources.ToString(), exePath, useStatic), string.Empty, workDir, CompiledTimeoutMs);
+            if (!File.Exists(exePath) && useStatic && compileOutput.Contains("cannot find", StringComparison.OrdinalIgnoreCase))
+            {
+                // 編譯器沒有附靜態函式庫：改用動態連結
+                useStatic = false;
+                compileOutput = await RunProcessAsync(settings.CppCompilerPath, BuildCppArgs(sources.ToString(), exePath, false), string.Empty, workDir, CompiledTimeoutMs);
+            }
+
             if (!File.Exists(exePath))
             {
                 return string.IsNullOrWhiteSpace(compileOutput) ? "編譯失敗" : compileOutput;
             }
 
-            return await RunProcessAsync(exePath, string.Empty, input, workDir);
+            // 動態連結時把編譯器目錄加入 PATH，讓執行檔找得到執行階段 DLL
+            var compilerDir = OperatingSystem.IsWindows() && !useStatic && Path.IsPathRooted(settings.CppCompilerPath)
+                ? Path.GetDirectoryName(settings.CppCompilerPath)
+                : null;
+            return await RunProcessAsync(exePath, string.Empty, input, workDir, RunTimeoutMs, compilerDir);
         }
         finally
         {
@@ -263,7 +281,7 @@ public sealed class CodeJudgeService : IDisposable
     /// <summary>
     /// 執行程序並返回輸出
     /// </summary>
-    private async Task<string> RunProcessAsync(string fileName, string args, string input, string workingDir, int timeoutMs = RunTimeoutMs)
+    private async Task<string> RunProcessAsync(string fileName, string args, string input, string workingDir, int timeoutMs = RunTimeoutMs, string? extraPath = null)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -283,6 +301,11 @@ public sealed class CodeJudgeService : IDisposable
         };
         startInfo.Environment["PYTHONIOENCODING"] = "utf-8";
         startInfo.Environment["DOTNET_NOLOGO"] = "1";
+
+        if (!string.IsNullOrEmpty(extraPath))
+        {
+            startInfo.Environment["PATH"] = extraPath + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+        }
 
         using var process = new Process { StartInfo = startInfo };
         process.Start();

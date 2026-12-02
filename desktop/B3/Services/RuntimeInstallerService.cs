@@ -41,6 +41,12 @@ public class RuntimeInstallerService
             return new RuntimeConfigureResult(true, existing, string.Format(LocalizationService.T("RtFoundFmt"), existing));
         }
 
+        // Windows 的 C++ 編譯器改由程式直接下載 WinLibs (不依賴 winget，有進度、有雜湊驗證)
+        if (kind == RuntimeKind.Cpp && OperatingSystem.IsWindows())
+        {
+            return await InstallWinLibsAsync(currentPath, progress, cancellationToken);
+        }
+
         var command = GetInstallCommand(kind);
         if (command == null)
         {
@@ -67,6 +73,29 @@ public class RuntimeInstallerService
         var lastLine = output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? string.Empty;
         return new RuntimeConfigureResult(false, null,
             string.Format(LocalizationService.T("RtInstallFailedFmt"), exitCode, lastLine));
+    }
+
+    private async Task<RuntimeConfigureResult> InstallWinLibsAsync(string? currentPath, IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WinLibsInstaller.InstallAsync(progress, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new RuntimeConfigureResult(false, null,
+                $"{string.Format(LocalizationService.T("RtErrorFmt"), ex.Message)}\n{string.Format(LocalizationService.T("RtUnsupportedFmt"), GetManualDownloadUrl(RuntimeKind.Cpp))}");
+        }
+
+        progress?.Report(LocalizationService.T("RtVerifying"));
+        var installed = await DetectAsync(RuntimeKind.Cpp, currentPath, cancellationToken);
+        return installed != null
+            ? new RuntimeConfigureResult(true, installed, string.Format(LocalizationService.T("RtInstalledFmt"), installed))
+            : new RuntimeConfigureResult(false, null, string.Format(LocalizationService.T("RtInstallFailedFmt"), 0, LocalizationService.T("GccVerifyFailed")));
     }
 
     /// <summary>依序檢查目前設定、PATH 與常見安裝位置</summary>
@@ -151,7 +180,8 @@ public class RuntimeInstallerService
                 RuntimeKind.Python => Glob(Path.Combine(localAppData, "Programs", "Python"), "Python3*", "python.exe")
                     .Concat(Glob(programFiles, "Python3*", "python.exe"))
                     .Append(Path.Combine(localAppData, "Python", "bin", "python.exe")),
-                RuntimeKind.Cpp => Glob(wingetPackages, "BrechtSanders.WinLibs*", Path.Combine("mingw64", "bin", "g++.exe"))
+                RuntimeKind.Cpp => new[] { Path.Combine(WinLibsInstaller.ToolchainDir, "mingw64", "bin", "g++.exe") }
+                    .Concat(Glob(wingetPackages, "BrechtSanders.WinLibs*", Path.Combine("mingw64", "bin", "g++.exe")))
                     .Append(Path.Combine(localAppData, "Microsoft", "WinGet", "Links", "g++.exe"))
                     .Append(@"C:\msys64\ucrt64\bin\g++.exe")
                     .Append(@"C:\msys64\mingw64\bin\g++.exe"),
@@ -212,7 +242,7 @@ public class RuntimeInstallerService
     }
 
     /// <summary>在 PATH (含登錄檔中最新的使用者/系統 PATH) 中尋找指令</summary>
-    private static IEnumerable<string> ResolveOnPath(string command)
+    internal static IEnumerable<string> ResolveOnPath(string command)
     {
         if (string.IsNullOrWhiteSpace(command))
         {
@@ -365,7 +395,7 @@ public class RuntimeInstallerService
         _ => string.Empty
     };
 
-    private static async Task<bool> IsCommandAvailableAsync(string fileName, string probeArgs, CancellationToken cancellationToken)
+    internal static async Task<bool> IsCommandAvailableAsync(string fileName, string probeArgs, CancellationToken cancellationToken)
     {
         var resolved = ResolveOnPath(fileName).FirstOrDefault();
         if (resolved == null)
@@ -386,7 +416,7 @@ public class RuntimeInstallerService
     }
 
     /// <summary>執行外部程序並收集 stdout + stderr</summary>
-    private static async Task<(int ExitCode, string Output)> RunAsync(string fileName, string args, TimeSpan timeout, Action<string>? onLine, CancellationToken cancellationToken)
+    internal static async Task<(int ExitCode, string Output)> RunAsync(string fileName, string args, TimeSpan timeout, Action<string>? onLine, CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo
         {

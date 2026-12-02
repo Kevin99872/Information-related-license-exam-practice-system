@@ -23,6 +23,12 @@ public class AppSettings
     /// <summary>Claude API Key</summary>
     public string ClaudeApiKey { get; set; } = string.Empty;
 
+    /// <summary>Claude API 端點 (使用代理或相容服務時可修改)</summary>
+    public string ClaudeEndpoint { get; set; } = "https://api.anthropic.com";
+
+    /// <summary>自訂 AI 服務清單 (OpenAI 相容 API)；AiProvider 以 "custom:{Id}" 選用</summary>
+    public System.Collections.Generic.List<CustomAiProvider> CustomAiProviders { get; set; } = new();
+
     /// <summary>Claude 模型名稱</summary>
     public string ClaudeModel { get; set; } = "claude-opus-4-8";
 
@@ -91,6 +97,28 @@ public class AppSettings
 
     /// <summary>Code Space 語法上色配色</summary>
     public SyntaxColorSettings SyntaxColors { get; set; } = new();
+}
+
+/// <summary>
+/// 自訂 AI 服務 - 任何相容 OpenAI Chat Completions 格式的服務
+/// (OpenRouter、Groq、DeepSeek、Together、LM Studio、vLLM、Azure 代理 ...)
+/// </summary>
+public class CustomAiProvider
+{
+    /// <summary>唯一識別碼 (AiProvider 以 custom:{Id} 引用，改名不影響選用狀態)</summary>
+    public string Id { get; set; } = System.Guid.NewGuid().ToString("N");
+
+    /// <summary>顯示名稱</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>API 端點，例如 https://openrouter.ai/api/v1</summary>
+    public string Endpoint { get; set; } = string.Empty;
+
+    /// <summary>API Key (本機服務如 LM Studio 可留空)</summary>
+    public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>模型名稱</summary>
+    public string Model { get; set; } = string.Empty;
 }
 
 /// <summary>

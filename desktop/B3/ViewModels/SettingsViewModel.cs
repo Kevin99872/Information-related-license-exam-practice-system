@@ -7,6 +7,7 @@ using Avalonia.Media;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace B3.ViewModels;
@@ -124,13 +125,61 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string lastSyncDate = "2026-05-10";
 
-    /// <summary>AI 服務供應商選項</summary>
-    [ObservableProperty]
-    private ObservableCollection<string> aiProviderOptions = new();
+    /// <summary>AI 服務供應商選項 (內建三家 + 使用者新增的自訂 API)</summary>
+    public ObservableCollection<AiProviderOption> AiProviderOptions { get; } = new();
 
-    /// <summary>選取的 AI 服務供應商</summary>
+    /// <summary>自訂 API 清單</summary>
+    public ObservableCollection<CustomAiProviderItem> CustomProviders { get; } = new();
+
+    /// <summary>選取的 AI 服務供應商鍵值 (Ollama / OpenAI / Claude / custom:{id})</summary>
     [ObservableProperty]
     private string selectedAiProvider = "Ollama";
+
+    /// <summary>選取的供應商選項 (下拉選單繫結用)</summary>
+    public AiProviderOption? SelectedProviderOption
+    {
+        get => AiProviderOptions.FirstOrDefault(o => o.Key == SelectedAiProvider);
+        set
+        {
+            // 項目被移除時下拉選單會暫時寫回 null，忽略之
+            if (value != null)
+            {
+                SelectedAiProvider = value.Key;
+            }
+        }
+    }
+
+    /// <summary>目前選取的自訂 API (選取內建供應商時為 null)</summary>
+    [ObservableProperty]
+    private CustomAiProviderItem? selectedCustomProvider;
+
+    /// <summary>目前選取的是自訂 API</summary>
+    [ObservableProperty]
+    private bool isCustomProvider;
+
+    /// <summary>Claude 端點</summary>
+    [ObservableProperty]
+    private string claudeEndpoint = string.Empty;
+
+    /// <summary>連線測試進行中</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAiNotTesting))]
+    private bool isAiTesting;
+
+    public bool IsAiNotTesting => !IsAiTesting;
+
+    /// <summary>連線測試結果文字</summary>
+    [ObservableProperty]
+    private string aiTestStatus = string.Empty;
+
+    /// <summary>連線測試是否成功 (決定文字顏色)</summary>
+    [ObservableProperty]
+    private bool aiTestOk;
+
+    /// <summary>要求切換頁面 (由 MainWindowViewModel 設定，例如前往「本機 AI」)</summary>
+    public Action<string>? RequestNavigate { get; set; }
+
+    private CancellationTokenSource? _aiTestCts;
 
     /// <summary>Ollama 供應商欄位顯示</summary>
     [ObservableProperty]
@@ -240,12 +289,9 @@ public partial class SettingsViewModel : ViewModelBase
             new(LocalizationService.EnUs, "English")
         };
 
-        AiProviderOptions = new ObservableCollection<string>
-        {
-            "Ollama",
-            "OpenAI",
-            "Claude"
-        };
+        AiProviderOptions.Add(new AiProviderOption("Ollama", "Ollama"));
+        AiProviderOptions.Add(new AiProviderOption("OpenAI", "OpenAI"));
+        AiProviderOptions.Add(new AiProviderOption("Claude", "Claude"));
 
         Sections = new ObservableCollection<SettingsSection>
         {
@@ -387,12 +433,97 @@ public partial class SettingsViewModel : ViewModelBase
         IsOllamaProvider = value == "Ollama";
         IsOpenAiProvider = value == "OpenAI";
         IsClaudeProvider = value == "Claude";
+        SelectedCustomProvider = CustomProviders.FirstOrDefault(c => c.Key == value);
+        IsCustomProvider = SelectedCustomProvider != null;
+        AiTestStatus = string.Empty;
+        OnPropertyChanged(nameof(SelectedProviderOption));
     }
+
+    // ==================== 自訂 API ====================
+
+    /// <summary>新增一筆自訂 API 並切換過去編輯</summary>
+    [RelayCommand]
+    private void AddCustomProvider()
+    {
+        var item = new CustomAiProviderItem(new CustomAiProvider
+        {
+            Name = $"{LocalizationService.T("AiCustomDefaultName")} {CustomProviders.Count + 1}"
+        });
+        CustomProviders.Add(item);
+        AiProviderOptions.Add(item.Option);
+        SelectedAiProvider = item.Key;
+    }
+
+    /// <summary>刪除目前選取的自訂 API，改回 Ollama</summary>
+    [RelayCommand]
+    private void RemoveCustomProvider()
+    {
+        var item = SelectedCustomProvider;
+        if (item == null)
+        {
+            return;
+        }
+
+        SelectedAiProvider = "Ollama";
+        CustomProviders.Remove(item);
+        AiProviderOptions.Remove(item.Option);
+    }
+
+    /// <summary>以目前填寫的內容 (尚未儲存也可以) 測試是否連得上、金鑰是否有效</summary>
+    [RelayCommand]
+    private async Task TestAiConnectionAsync()
+    {
+        if (IsAiTesting)
+        {
+            return;
+        }
+
+        IsAiTesting = true;
+        AiTestOk = false;
+        AiTestStatus = LocalizationService.T("AiTesting");
+        _aiTestCts?.Cancel();
+        _aiTestCts = new CancellationTokenSource();
+        try
+        {
+            var snapshot = _settingsService.Load();
+            ApplyToSettings(snapshot);
+            var (ok, message) = await AiChatService.TestConnectionAsync(snapshot, _aiTestCts.Token);
+            AiTestOk = ok;
+            AiTestStatus = message;
+        }
+        catch (OperationCanceledException)
+        {
+            AiTestStatus = string.Empty;
+        }
+        finally
+        {
+            IsAiTesting = false;
+        }
+    }
+
+    /// <summary>前往「本機 AI」頁面安裝與管理本機模型</summary>
+    [RelayCommand]
+    private void OpenLocalAi() => RequestNavigate?.Invoke("localai");
 
     /// <summary>將設定值套用到 ViewModel 屬性</summary>
     private void ApplyToViewModel(AppSettings settings)
     {
-        SelectedAiProvider = AiProviderOptions.Contains(settings.AiProvider) ? settings.AiProvider : "Ollama";
+        // 先重建自訂 API 清單，才能判斷儲存的供應商是否還存在
+        foreach (var old in CustomProviders.ToList())
+        {
+            CustomProviders.Remove(old);
+            AiProviderOptions.Remove(old.Option);
+        }
+
+        foreach (var custom in settings.CustomAiProviders ?? new())
+        {
+            var item = new CustomAiProviderItem(custom);
+            CustomProviders.Add(item);
+            AiProviderOptions.Add(item.Option);
+        }
+
+        SelectedAiProvider = AiProviderOptions.Any(o => o.Key == settings.AiProvider) ? settings.AiProvider : "Ollama";
+        ClaudeEndpoint = settings.ClaudeEndpoint;
         OllamaEndpoint = settings.OllamaEndpoint;
         OllamaModel = settings.OllamaModel;
         OpenAiEndpoint = settings.OpenAiEndpoint;
@@ -427,7 +558,16 @@ public partial class SettingsViewModel : ViewModelBase
     {
         // 以現有設定為基底，避免覆寫樣式頁維護的欄位 (主題、字體等)
         var settings = _settingsService.Load();
+        ApplyToSettings(settings);
+        _settingsService.Save(settings);
+    }
+
+    /// <summary>把畫面上的設定值寫入設定物件 (儲存與測試連線共用)</summary>
+    private void ApplyToSettings(AppSettings settings)
+    {
         settings.AiProvider = SelectedAiProvider;
+        settings.ClaudeEndpoint = string.IsNullOrWhiteSpace(ClaudeEndpoint) ? new AppSettings().ClaudeEndpoint : ClaudeEndpoint.Trim();
+        settings.CustomAiProviders = CustomProviders.Select(c => c.ToModel()).ToList();
         settings.OllamaEndpoint = OllamaEndpoint;
         settings.OllamaModel = OllamaModel;
         settings.OpenAiEndpoint = OpenAiEndpoint;
@@ -450,7 +590,6 @@ public partial class SettingsViewModel : ViewModelBase
         settings.UiLanguage = SelectedUiLanguage?.Code ?? LocalizationService.ZhTw;
         settings.EnableSyntaxHighlighting = EnableSyntaxHighlighting;
         settings.SyntaxColors = BuildSyntaxColorSettings();
-        _settingsService.Save(settings);
     }
 
     /// <summary>恢復預設設定</summary>
@@ -680,6 +819,70 @@ public partial class SyntaxColorItem : ObservableObject
             ColorChanged?.Invoke();
         }
     }
+}
+
+/// <summary>AI 供應商下拉選項</summary>
+public partial class AiProviderOption : ObservableObject
+{
+    public AiProviderOption(string key, string name)
+    {
+        Key = key;
+        this.name = name;
+    }
+
+    public string Key { get; }
+
+    [ObservableProperty]
+    private string name;
+}
+
+/// <summary>
+/// 自訂 API 編輯項目 - 名稱變更時同步更新下拉選項的顯示文字
+/// </summary>
+public partial class CustomAiProviderItem : ObservableObject
+{
+    private readonly string _id;
+
+    public CustomAiProviderItem(CustomAiProvider model)
+    {
+        _id = string.IsNullOrWhiteSpace(model.Id) ? Guid.NewGuid().ToString("N") : model.Id;
+        name = model.Name ?? string.Empty;
+        endpoint = model.Endpoint ?? string.Empty;
+        apiKey = model.ApiKey ?? string.Empty;
+        this.model = model.Model ?? string.Empty;
+        Option = new AiProviderOption(Key, DisplayName);
+    }
+
+    /// <summary>供應商鍵值，儲存在 AiProvider 設定中</summary>
+    public string Key => "custom:" + _id;
+
+    /// <summary>下拉選單中的項目</summary>
+    public AiProviderOption Option { get; }
+
+    [ObservableProperty]
+    private string name;
+
+    [ObservableProperty]
+    private string endpoint;
+
+    [ObservableProperty]
+    private string apiKey;
+
+    [ObservableProperty]
+    private string model;
+
+    private string DisplayName => string.IsNullOrWhiteSpace(Name) ? LocalizationService.T("AiCustomDefaultName") : Name.Trim();
+
+    partial void OnNameChanged(string value) => Option.Name = DisplayName;
+
+    public CustomAiProvider ToModel() => new()
+    {
+        Id = _id,
+        Name = Name.Trim(),
+        Endpoint = Endpoint.Trim(),
+        ApiKey = ApiKey.Trim(),
+        Model = Model.Trim()
+    };
 }
 
 /// <summary>

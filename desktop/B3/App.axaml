@@ -227,27 +227,11 @@
 
         <Style Selector="Button.card-button">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1" ScaleY="1"/>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16"/>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.16"/>
-                </Transitions>
-            </Setter>
         </Style>
 
+        <!-- 大區塊 (卡片 / 卡片按鈕 / 清單項目) 懸停時不放大，只以底色與邊框色回饋 -->
         <Style Selector="Button.card-button:pointerover">
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1.01" ScaleY="1.01"/>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Opacity" Value="0.98"/>
+            <Setter Property="Opacity" Value="1"/>
         </Style>
 
         <Style Selector="Button.card-button:pressed Border.card">
@@ -322,19 +306,11 @@
             <Setter Property="Padding" Value="18"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1" ScaleY="1"/>
-                </Setter.Value>
-            </Setter>
             <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}"/>
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.16"/>
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.16"/>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.16"/>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16"/>
                 </Transitions>
             </Setter>
         </Style>
@@ -342,11 +318,6 @@
         <Style Selector="Border.card:pointerover">
             <Setter Property="Background" Value="{DynamicResource SoftPanelBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1.005" ScaleY="1.005"/>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <Style Selector="Border.list-item">
@@ -354,25 +325,13 @@
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.16"/>
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.16"/>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16"/>
                 </Transitions>
-            </Setter>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1" ScaleY="1"/>
-                </Setter.Value>
             </Setter>
         </Style>
 
         <Style Selector="Border.list-item:pointerover">
             <Setter Property="Background" Value="{DynamicResource SoftPanelBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1.003" ScaleY="1.003"/>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <Style Selector="ScrollViewer">
@@ -554,7 +513,7 @@
         </Style>
 
         <!-- 減少動畫：取消懸停縮放 (MainWindow 依設定加上 reduce-motion 類別) -->
-        <Style Selector="Window.reduce-motion Button.card-button:pointerover, Window.reduce-motion Border.card:pointerover, Window.reduce-motion Button.primary:pointerover, Window.reduce-motion Button.primary:pressed">
+        <Style Selector="Window.reduce-motion Button.primary:pointerover, Window.reduce-motion Button.primary:pressed">
             <Setter Property="RenderTransform">
                 <Setter.Value>
                     <ScaleTransform ScaleX="1" ScaleY="1"/>

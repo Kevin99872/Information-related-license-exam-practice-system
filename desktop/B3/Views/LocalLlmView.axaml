@@ -1,0 +1,262 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:B3.ViewModels"
+             xmlns:loc="using:B3.Localization"
+             mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="900"
+             x:Class="B3.Views.LocalLlmView"
+             x:DataType="vm:LocalLlmViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Fill" Value="#8B98A9"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Ellipse.dot.ok">
+            <Setter Property="Fill" Value="#3FB950"/>
+        </Style>
+        <Style Selector="Ellipse.dot.warn">
+            <Setter Property="Fill" Value="#E0A53B"/>
+        </Style>
+        <Style Selector="Ellipse.dot.bad">
+            <Setter Property="Fill" Value="#E5534B"/>
+        </Style>
+        <Style Selector="TextBlock.msg">
+            <Setter Property="Foreground" Value="#3FB950"/>
+        </Style>
+        <Style Selector="TextBlock.msg.error">
+            <Setter Property="Foreground" Value="#E5534B"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="16" Margin="0,0,12,12">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="page-title" Text="{loc:Loc LocalAiTitle}"/>
+                    <TextBlock Classes="muted" Text="{loc:Loc LocalAiSubtitle}" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <!-- Ollama 狀態 -->
+                <Border Classes="panel">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Ellipse Classes="dot" Classes.ok="{Binding IsRunning}" Classes.warn="{Binding IsStopped}" Classes.bad="{Binding IsNotInstalled}"/>
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="Ollama" FontWeight="SemiBold"/>
+                                <TextBlock Classes="muted" FontSize="12" Text="{Binding StatusText}" TextWrapping="Wrap"/>
+                                <TextBlock Classes="muted" FontSize="11" Text="{Binding Endpoint}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button Content="{loc:Loc OllamaInstall}" Classes="primary" Command="{Binding InstallOllamaCommand}" IsVisible="{Binding IsNotInstalled}"/>
+                                <Button Content="{loc:Loc OllamaStart}" Classes="primary" Command="{Binding StartServerCommand}" IsVisible="{Binding IsStopped}"/>
+                                <Button Content="{loc:Loc OllamaRecheck}" Classes="ghost" Command="{Binding RefreshCommand}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Spacing="6" IsVisible="{Binding IsBusy}">
+                            <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4"/>
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding BusyText}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+
+                        <TextBlock Classes="msg" Classes.error="{Binding MessageIsError}" TextWrapping="Wrap" FontSize="12"
+                                   Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 下載進度 -->
+                <Border Classes="panel" IsVisible="{Binding IsPulling}">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{loc:Loc PullInstalling}" Classes="section-title"/>
+                                <TextBlock Text="{Binding PullName}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="{loc:Loc Cancel}" Classes="danger" VerticalAlignment="Center" Command="{Binding CancelPullCommand}"/>
+                        </Grid>
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding PullPercent}" IsIndeterminate="{Binding PullIndeterminate}" Height="8" MinHeight="8"/>
+                        <TextBlock Text="{Binding PullStatus}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 已安裝的模型 -->
+                <Border Classes="panel">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{loc:Loc LocalInstalled}" Classes="section-title"/>
+                            <TextBlock Grid.Column="1" Classes="muted" FontSize="12" Text="{loc:Loc LocalActiveNote}"/>
+                        </Grid>
+                        <TextBlock Classes="muted" Text="{loc:Loc LocalNoModels}" IsVisible="{Binding HasNoInstalledModels}"/>
+                        <ItemsControl ItemsSource="{Binding InstalledModels}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:InstalledModelItem">
+                                    <Border Classes="subpanel" Margin="0,0,0,8" Padding="12,10">
+                                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding DetailText}" Classes="muted" FontSize="12"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="1" Classes="tag accent" IsVisible="{Binding IsActive}">
+                                                <TextBlock Text="{loc:Loc LocalActive}"/>
+                                            </Border>
+                                            <Button Grid.Column="2" Content="{loc:Loc LocalUse}" Classes="ghost" IsVisible="{Binding !IsActive}"
+                                                    Command="{Binding $parent[UserControl].((vm:LocalLlmViewModel)DataContext).UseModelCommand}"
+                                                    CommandParameter="{Binding}"/>
+                                            <Button Grid.Column="3" Content="{loc:Loc Delete}" Classes="danger"
+                                                    Command="{Binding $parent[UserControl].((vm:LocalLlmViewModel)DataContext).DeleteModelCommand}"
+                                                    CommandParameter="{Binding}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 推薦模型 -->
+                <Border Classes="panel">
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc LocalRecommended}" Classes="section-title"/>
+                            <TextBlock Text="{loc:Loc LocalRecommendedDesc}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Catalog}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CatalogModelItem">
+                                    <Border Classes="subpanel" Margin="0,0,8,8" Padding="14,12">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <StackPanel Spacing="3">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding SizeText}" Classes="muted" FontSize="12"/>
+                                                </Grid>
+                                                <TextBlock Text="{Binding Description}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="{loc:Loc LocalInstallModel}" Classes="primary" VerticalAlignment="Center"
+                                                    IsVisible="{Binding CanInstall}"
+                                                    Command="{Binding $parent[UserControl].((vm:LocalLlmViewModel)DataContext).InstallModelCommand}"
+                                                    CommandParameter="{Binding PullName}"/>
+                                            <Border Grid.Column="1" Classes="tag" VerticalAlignment="Center" IsVisible="{Binding IsInstalled}">
+                                                <TextBlock Text="{loc:Loc LocalInstalledTag}"/>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Hugging Face -->
+                <Border Classes="panel">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc HfTitle}" Classes="section-title"/>
+                            <TextBlock Text="{loc:Loc HfDesc}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="SearchBox" Text="{Binding SearchQuery}" PlaceholderText="{loc:Loc HfSearchPlaceholder}">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/>
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button Grid.Column="1" Content="{loc:Loc HfSearch}" Classes="primary" Command="{Binding SearchCommand}" IsEnabled="{Binding !IsSearching}"/>
+                        </Grid>
+
+                        <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" IsVisible="{Binding IsSearching}"/>
+                        <TextBlock Text="{Binding SearchStatus}" Foreground="#E0A53B" FontSize="12" TextWrapping="Wrap"
+                                   IsVisible="{Binding SearchStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                        <Grid ColumnDefinitions="*,12,*" MinHeight="320">
+                            <!-- 搜尋結果 -->
+                            <Border Classes="subpanel" Padding="6">
+                                <ListBox ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedHfModel}"
+                                         Background="Transparent" BorderThickness="0" MaxHeight="420">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:HfModelItem">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="4,2">
+                                                <StackPanel Spacing="1">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Author}" Classes="muted" FontSize="11"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Spacing="1" HorizontalAlignment="Right">
+                                                    <TextBlock Text="{Binding DownloadsText}" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
+                                                    <TextBlock Text="{Binding LikesText}" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Border>
+
+                            <!-- 量化版本 -->
+                            <Border Grid.Column="2" Classes="subpanel" Padding="12">
+                                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding SelectedHfModel.Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{loc:Loc HfQuantHint}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="360">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="{loc:Loc HfPickModel}" Classes="muted" FontSize="12"
+                                                       IsVisible="{Binding SelectedHfModel, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                            <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" IsVisible="{Binding IsLoadingQuants}"/>
+                                            <TextBlock Text="{Binding QuantsStatus}" Foreground="#E0A53B" FontSize="12" TextWrapping="Wrap"
+                                                       IsVisible="{Binding QuantsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                            <ItemsControl ItemsSource="{Binding Quants}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:QuantItem">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="64"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" Classes="muted" VerticalAlignment="Center"/>
+                                                            <Border Grid.Column="2" Classes="tag accent" IsVisible="{Binding IsRecommended}">
+                                                                <TextBlock Text="{loc:Loc HfRecommended}"/>
+                                                            </Border>
+                                                            <Grid Grid.Column="3">
+                                                                <Button Content="{loc:Loc LocalInstallModel}" Classes="ghost" Padding="10,3" IsVisible="{Binding CanInstall}"
+                                                                        Command="{Binding $parent[UserControl].((vm:LocalLlmViewModel)DataContext).InstallModelCommand}"
+                                                                        CommandParameter="{Binding PullName}"/>
+                                                                <Border Classes="tag" IsVisible="{Binding IsInstalled}">
+                                                                    <TextBlock Text="{loc:Loc LocalInstalledTag}"/>
+                                                                </Border>
+                                                            </Grid>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 刪除確認 -->
+        <Border Background="#99000000" CornerRadius="14" IsVisible="{Binding IsDeleteConfirmVisible}">
+            <Border Classes="panel" Width="380" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource SurfaceOpaqueBrush}">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="section-title" Text="{loc:Loc LocalDeleteTitle}"/>
+                    <TextBlock TextWrapping="Wrap"
+                               Text="{Binding PendingDelete.Name, Converter={StaticResource LocFmt}, ConverterParameter=LocalDeleteConfirmFmt}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="{loc:Loc Cancel}" Classes="ghost" Command="{Binding CancelDeleteCommand}"/>
+                        <Button Content="{loc:Loc Delete}" Classes="danger" Command="{Binding ConfirmDeleteCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Panel>
+</UserControl>

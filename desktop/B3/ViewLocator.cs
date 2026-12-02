@@ -32,6 +32,7 @@ public class ViewLocator : IDataTemplate
                 BankViewModel => new BankView(),
                 ImportViewModel => new ImportView(),
                 StyleViewModel => new StyleView(),
+                LocalLlmViewModel => new LocalLlmView(),
                 SettingsViewModel => new SettingsView(),
                 QuestionHubViewModel => new QuestionHubView(),
                 ReviewViewModel => new ReviewView(),

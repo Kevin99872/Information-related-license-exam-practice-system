@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using B3.Localization;
 using B3.Models;
 using B3.Services;
 using System.Collections.ObjectModel;
@@ -40,18 +41,6 @@ public partial class ExamResultViewModel : ViewModelBase, IDisposable
     private string outputResult = string.Empty;
 
     [ObservableProperty]
-    private string aiQuestion = string.Empty;
-
-    [ObservableProperty]
-    private string aiAnswer = string.Empty;
-
-    [ObservableProperty]
-    private string aiAnalysis = string.Empty;
-
-    [ObservableProperty]
-    private bool isAiBusy = false;
-
-    [ObservableProperty]
     private ObservableCollection<Problem> examProblems = new();
 
     [ObservableProperty]
@@ -63,7 +52,52 @@ public partial class ExamResultViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private UserSubmission? selectedSubmission;
 
-    public bool IsAiNotBusy => !IsAiBusy;
+    /// <summary>AI 聊天室 - 以目前選取的提交 (題目、程式碼、判題結果) 作為討論上下文</summary>
+    public AiChatViewModel Chat { get; }
+
+    public ExamResultViewModel()
+    {
+        Chat = new AiChatViewModel(BuildChatContext);
+    }
+
+    /// <summary>把選取的提交整理成聊天上下文；沒有選取提交時使用選取的考題</summary>
+    private ChatContext? BuildChatContext()
+    {
+        if (SelectedSubmission?.Problem is { } problem)
+        {
+            return new ChatContext(problem.ProblemCode, problem.Title, problem.Description,
+                SelectedSubmission.UserCode, SelectedSubmission.OutputResult, SelectedSubmission.IsCorrect);
+        }
+
+        if (SelectedExamProblem is { } selected)
+        {
+            return new ChatContext(selected.ProblemCode, selected.Title, selected.Description, string.Empty, string.Empty, null);
+        }
+
+        return null;
+    }
+
+    /// <summary>更新聊天室標題列顯示的討論對象</summary>
+    private void UpdateChatContextText()
+    {
+        if (SelectedSubmission?.Problem is { } problem)
+        {
+            var result = LocalizationService.T(SelectedSubmission.IsCorrect ? "ResultCorrect" : "ResultWrong");
+            Chat.ContextText = $"{problem.ProblemCode} · {result}";
+        }
+        else if (SelectedExamProblem is { } selected)
+        {
+            Chat.ContextText = selected.ProblemCode;
+        }
+        else
+        {
+            Chat.ContextText = string.Empty;
+        }
+    }
+
+    partial void OnSelectedSubmissionChanged(UserSubmission? value) => UpdateChatContextText();
+
+    partial void OnSelectedExamProblemChanged(Problem? value) => UpdateChatContextText();
 
     /// <summary>釋放資源（OllamaService 的 HttpClient）</summary>
     public void Dispose()
@@ -91,60 +125,9 @@ public partial class ExamResultViewModel : ViewModelBase, IDisposable
         ScorePercent = source.ScorePercent;
         LastSubmittedCode = source.LastSubmittedCode;
         OutputResult = source.OutputResult;
-        AiQuestion = source.AiQuestion;
-        AiAnswer = source.AiAnswer;
-        AiAnalysis = source.AiAnalysis;
         ExamProblems = new ObservableCollection<Problem>(source.ExamProblems);
         ExamSubmissions = new ObservableCollection<UserSubmission>(source.ExamSubmissions);
         SelectedExamProblem = ExamProblems.Count > 0 ? ExamProblems[0] : null;
         SelectedSubmission = ExamSubmissions.Count > 0 ? ExamSubmissions[0] : null;
-    }
-
-    [RelayCommand]
-    private async Task AskAiAsync()
-    {
-        if (string.IsNullOrWhiteSpace(AiQuestion))
-        {
-            AiAnswer = "請先輸入問題。";
-            return;
-        }
-
-        IsAiBusy = true;
-        try
-        {
-            AiAnswer = await _ollamaService.AskAsync(AiQuestion);
-        }
-        finally
-        {
-            IsAiBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task AnalyzeCodeAsync()
-    {
-        // 優先分析目前選取的提交，未選取時使用最後一次提交
-        var code = SelectedSubmission?.UserCode ?? LastSubmittedCode;
-        var description = SelectedSubmission?.Problem?.Description ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(code))
-        {
-            AiAnalysis = "目前沒有提交的程式碼可分析。";
-            return;
-        }
-
-        IsAiBusy = true;
-        try
-        {
-            AiAnalysis = await _ollamaService.AnalyzeCodeAsync(code, description);
-        }
-        finally
-        {
-            IsAiBusy = false;
-        }
-    }
-
-    partial void OnIsAiBusyChanged(bool value)
-    {
-        OnPropertyChanged(nameof(IsAiNotBusy));
     }
 }

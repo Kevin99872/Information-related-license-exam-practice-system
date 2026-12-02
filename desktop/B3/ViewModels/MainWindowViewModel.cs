@@ -165,6 +165,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         ToolItems = new ObservableCollection<NavItem>
         {
 
+            new("localai", LocalizationService.T("NavLocalAi")),
             new("style", LocalizationService.T("NavStyle"))
         };
     }
@@ -177,6 +178,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         "bank" => "NavBank",
         "import" => "NavImport",
         "style" => "NavStyle",
+        "localai" => "NavLocalAi",
         _ => key
     };
 
@@ -296,11 +298,17 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
                 "import" => new ImportViewModel(),
                 
             "style" => new StyleViewModel(),
+                "localai" => new LocalLlmViewModel(),
                 "settings" => new SettingsViewModel(),
             _ => new HomeViewModel()
         };
 
         // 如果是需要父引用的 ViewModel，設定其父 ViewModel 引用以支援導航
+        if (newView is SettingsViewModel settingsVM)
+        {
+            settingsVM.RequestNavigate = NavigateToPage;
+        }
+
         if (newView is HomeViewModel homeVM)
         {
             homeVM.SetMainViewModel(this);
@@ -317,6 +325,28 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
 
         CurrentView = newView;
+    }
+
+    /// <summary>依導航鍵值切換頁面 (同步更新側欄選取)，供其他頁面的連結按鈕使用</summary>
+    public void NavigateToPage(string key)
+    {
+        if (!CanNavigate)
+        {
+            return;
+        }
+
+        var main = MainItems.FirstOrDefault(item => item.Key == key);
+        if (main != null)
+        {
+            SelectedMainItem = main;
+            return;
+        }
+
+        var tool = ToolItems.FirstOrDefault(item => item.Key == key);
+        if (tool != null)
+        {
+            SelectedToolItem = tool;
+        }
     }
 
     /// <summary>從考試卡片啟動考試 - 由 HomeView 呼叫</summary>
@@ -484,6 +514,7 @@ public partial class NavItem : ObservableObject
         "question" => "M2 3h12v2H2zM2 7h12v2H2zM2 11h8v2H2z",
         "bank" => "M8 1 1 4.5 8 8l7-3.5zM1 8l7 3.5L15 8v2.2l-7 3.5-7-3.5z",
         "import" => "M7 1h2v7h3l-4 4-4-4h3zM2 13h12v2H2z",
+        "localai" => "M4 4h8v8H4zM6 6v4h4V6zM6 1h1v3H6zM9 1h1v3H9zM6 12h1v3H6zM9 12h1v3H9zM1 6h3v1H1zM1 9h3v1H1zM12 6h3v1h-3zM12 9h3v1h-3z",
         "style" => "M1 4h8v1.5H1zM12 4h3v1.5h-3zM9.5 2.5h2v4.5h-2zM1 10.5h3v1.5H1zM7 10.5h8v1.5H7zM4.5 9h2v4.5h-2z",
         _ => "M3 3h10v10H3z"
     };

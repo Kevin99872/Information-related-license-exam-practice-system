@@ -281,33 +281,41 @@
                 <!-- AI 模型 -->
                 <StackPanel IsVisible="{Binding IsAiSection}" Spacing="16">
                     <TextBlock FontWeight="Bold" Text="{loc:Loc AiModel}"/>
-                    <Border Classes="card">
-                        <StackPanel Spacing="12">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel>
+                    <Border Classes="panel">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <StackPanel VerticalAlignment="Center">
                                     <TextBlock FontWeight="Bold" Text="{loc:Loc AiProviderTitle}"/>
                                     <TextBlock Classes="muted" Text="{loc:Loc AiProviderDesc}"/>
                                 </StackPanel>
-                                <ComboBox Grid.Column="1"
+                                <ComboBox Grid.Column="1" Width="200" VerticalAlignment="Center"
                                           ItemsSource="{Binding AiProviderOptions}"
-                                          SelectedItem="{Binding SelectedAiProvider}"
-                                          Width="160"
-                                          VerticalAlignment="Center"/>
+                                          SelectedItem="{Binding SelectedProviderOption}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:AiProviderOption">
+                                            <TextBlock Text="{Binding Name}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Grid.Column="2" Content="{loc:Loc AiAddCustom}" Classes="ghost" VerticalAlignment="Center"
+                                        Command="{Binding AddCustomProviderCommand}"/>
                             </Grid>
 
                             <!-- Ollama -->
                             <StackPanel Spacing="12" IsVisible="{Binding IsOllamaProvider}">
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="muted" Text="{loc:Loc OllamaEndpoint}"/>
-                                    <TextBox Text="{Binding OllamaEndpoint}"/>
+                                    <TextBox Text="{Binding OllamaEndpoint}" PlaceholderText="http://localhost:11434"/>
                                 </StackPanel>
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="muted" Text="{loc:Loc ModelName}"/>
-                                    <TextBox Text="{Binding OllamaModel}"/>
+                                    <TextBox Text="{Binding OllamaModel}" PlaceholderText="qwen2.5-coder:7b"/>
                                 </StackPanel>
+                                <Button Content="{loc:Loc AiManageLocal}" Classes="ghost" HorizontalAlignment="Left"
+                                        Command="{Binding OpenLocalAiCommand}"/>
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="muted" Text="{loc:Loc UseLocalTransformers}"/>
-                                    <ToggleSwitch IsChecked="{Binding UseLocalTransformers}"/>
+                                    <ToggleSwitch IsChecked="{Binding UseLocalTransformers}" OnContent="" OffContent=""/>
                                 </StackPanel>
                                 <StackPanel Spacing="6" IsVisible="{Binding UseLocalTransformers}">
                                     <TextBlock Classes="muted" Text="{loc:Loc LocalModelPath}"/>
@@ -337,6 +345,10 @@
                             <!-- Claude -->
                             <StackPanel Spacing="12" IsVisible="{Binding IsClaudeProvider}">
                                 <StackPanel Spacing="6">
+                                    <TextBlock Classes="muted" Text="{loc:Loc ClaudeEndpointLabel}"/>
+                                    <TextBox Text="{Binding ClaudeEndpoint}" PlaceholderText="https://api.anthropic.com"/>
+                                </StackPanel>
+                                <StackPanel Spacing="6">
                                     <TextBlock Classes="muted" Text="{loc:Loc ApiKeyLabel}"/>
                                     <TextBox Text="{Binding ClaudeApiKey}"
                                              PasswordChar="●"
@@ -349,7 +361,52 @@
                                 </StackPanel>
                             </StackPanel>
 
-                            <TextBlock Classes="muted" Text="{loc:Loc AiApplyNote}"/>
+                            <!-- 自訂 API (OpenAI 相容) -->
+                            <StackPanel Spacing="12" IsVisible="{Binding IsCustomProvider}">
+                                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{loc:Loc AiCustomHint}"/>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="muted" Text="{loc:Loc AiCustomName}"/>
+                                    <TextBox Text="{Binding SelectedCustomProvider.Name}"/>
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="muted" Text="{loc:Loc AiCustomEndpoint}"/>
+                                    <TextBox Text="{Binding SelectedCustomProvider.Endpoint}" PlaceholderText="https://openrouter.ai/api/v1"/>
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="muted" Text="{loc:Loc AiCustomKey}"/>
+                                    <TextBox Text="{Binding SelectedCustomProvider.ApiKey}"
+                                             PasswordChar="●"
+                                             Classes="revealPasswordButton"
+                                             PlaceholderText="sk-..."/>
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="muted" Text="{loc:Loc ModelName}"/>
+                                    <TextBox Text="{Binding SelectedCustomProvider.Model}" PlaceholderText="gpt-4o-mini / deepseek-chat / llama-3.3-70b"/>
+                                </StackPanel>
+                                <Button Content="{loc:Loc AiRemoveCustom}" Classes="danger" HorizontalAlignment="Left"
+                                        Command="{Binding RemoveCustomProviderCommand}"/>
+                            </StackPanel>
+
+                            <!-- 測試連線 -->
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Content="{loc:Loc AiTestConnection}" Classes="ghost"
+                                            Command="{Binding TestAiConnectionCommand}" IsEnabled="{Binding IsAiNotTesting}"/>
+                                    <ProgressBar IsIndeterminate="True" Width="60" Height="4" MinHeight="4" VerticalAlignment="Center"
+                                                 IsVisible="{Binding IsAiTesting}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding AiTestStatus}" TextWrapping="Wrap" FontSize="12"
+                                           Foreground="#E5534B" Classes.ok="{Binding AiTestOk}"
+                                           IsVisible="{Binding AiTestStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock.Styles>
+                                        <Style Selector="TextBlock.ok">
+                                            <Setter Property="Foreground" Value="#3FB950"/>
+                                        </Style>
+                                    </TextBlock.Styles>
+                                </TextBlock>
+                            </StackPanel>
+
+                            <TextBlock Classes="muted" FontSize="12" Text="{loc:Loc AiApplyNote}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
