@@ -83,7 +83,7 @@
                             <Image Source="avares://B3/Assets/app-icon.png" Width="24" Height="24" VerticalAlignment="Center"/>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{loc:Loc AppName}" FontSize="15" FontWeight="Bold" TextWrapping="NoWrap"/>
-                                <TextBlock Text="v1.2.0" Classes="muted" FontSize="11"/>
+                                <TextBlock Text="{Binding VersionText}" Classes="muted" FontSize="11"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>

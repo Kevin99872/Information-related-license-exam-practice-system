@@ -2,6 +2,20 @@
 [Bb]in/
 [Oo]bj/
 
+# --- 打包產物 (scripts/package 產生；正式版由 CI 發布到 GitHub Releases，不進版控) ---
+dist/
+artifacts/
+publish/
+*.msi
+*.wixpdb
+*.wixobj
+*.deb
+*.rpm
+*.dmg
+*.pkg
+*.AppImage
+*.app/
+
 # --- IDE / 編輯器 ---
 .vs/
 .idea/

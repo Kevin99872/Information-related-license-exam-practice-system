@@ -32,7 +32,7 @@ public static class WinLibsInstaller
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("B3ExamSystem/1.2");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
         return client;
     }
 

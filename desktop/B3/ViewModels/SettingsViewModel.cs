@@ -119,7 +119,7 @@ public partial class SettingsViewModel : ViewModelBase
 
     /// <summary>版本</summary>
     [ObservableProperty]
-    private string appVersion = "v1.0.0";
+    private string appVersion = AppInfo.VersionText;
 
     /// <summary>資料庫最後更新</summary>
     [ObservableProperty]

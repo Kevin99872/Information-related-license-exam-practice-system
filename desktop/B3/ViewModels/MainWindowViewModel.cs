@@ -20,6 +20,9 @@ namespace B3.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
+    /// <summary>側欄顯示的版本號，例如 v2.0.0</summary>
+    public string VersionText => AppInfo.VersionText;
+
     /// <summary>側欄展開 / 收合寬度</summary>
     private const double ExpandedWidth = 224;
     private const double CollapsedWidth = 64;

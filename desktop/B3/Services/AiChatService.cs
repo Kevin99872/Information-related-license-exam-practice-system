@@ -66,7 +66,7 @@ public static class AiChatService
         {
             Timeout = Timeout.InfiniteTimeSpan
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("B3ExamSystem/1.2");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
         return client;
     }
 

@@ -88,9 +88,16 @@
 
 ### 安裝（推薦）
 
-1. 開啟旁邊的 **[Releases](../../releases)** 頁面。
-2. 找到自己的系統版本（`windows` / `linux` / `macOS-x64` / `macOS-arm64`）並下載。
-3. 解包至資料夾並執行 —— **Enjoy！**
+到 **[Releases](../../releases)** 頁面下載對應系統的安裝檔（目前版本：**v2.0.0**）。安裝檔已內含執行環境，不需另外安裝 .NET。
+
+| 系統 | 檔案 | 安裝方式 |
+| --- | --- | --- |
+| Windows 10/11 (x64) | `B3-<版本>-windows-x64.msi` | 雙擊後依精靈操作 (每位使用者安裝，不需要系統管理員權限)。另提供免安裝的 `.zip`。 |
+| Debian / Ubuntu (x64) | `b3-examsystem_<版本>_amd64.deb` | `sudo apt install ./b3-examsystem_<版本>_amd64.deb` |
+| 其他 Linux (x64) | `B3-<版本>-linux-x64.tar.gz` | 解壓縮後執行 `./install.sh` (安裝到 `~/.local`；用 `sudo` 執行則安裝給所有使用者)。 |
+| macOS (Apple Silicon / Intel) | `B3-<版本>-macos-arm64.dmg` / `-x64.dmg` | 開啟 `.dmg` 並把 App 拖到「應用程式」。App 未經 Apple 公證，第一次請按右鍵 → 打開。 |
+
+作答紀錄與設定都存放在使用者資料夾，升級或解除安裝不會刪除它們。
 
 ### 設定編譯路徑
 
@@ -99,13 +106,14 @@
 | 執行環境 | 預設值 | 說明 |
 | --- | --- | --- |
 | Python | `python` / `python.exe` 完整路徑 | Python 題目所需 |
-| C++ | `g++` | C/C++ 題目所需 |
+| C++ | `g++` | C/C++ 題目所需。Windows 可在 **設定 → 執行環境 → 自動配置** 自動下載並安裝編譯器 |
 | .NET | `dotnet` | C# 題目所需 |
 
 ### （選用）啟用 AI 助教
 
-1. 安裝 [Ollama](https://ollama.com/) 並下載模型，例如 `ollama pull qwen2.5-coder:7b`。
-2. 於 **設定 → AI 模型** 確認端點（`http://localhost:11434`）與模型名稱。
+- **本機免費：** 開啟 **本機 AI** 頁面 —— 可自動安裝並啟動 Ollama、搜尋 Hugging Face 的 GGUF 模型、下載你挑選的模型，並設為 AI 助教使用的模型。
+- **雲端：** 於 **設定 → AI 模型** 填入 OpenAI / Claude 的 API Key，或新增任何相容 OpenAI 格式的服務 (OpenRouter、Groq、DeepSeek、LM Studio ...) 作為自訂 API。
+- 在結算頁的聊天室提問，AI 助教會知道題目、你的程式碼與判題輸出。
 
 ---
 
@@ -120,11 +128,13 @@ cd Information-related-license-exam-practice-system/desktop/B3
 # 執行
 dotnet run
 
-# 發布所有平台（於專案根目錄以 PowerShell 執行）
-pwsh ../../package.ps1
+# 打包安裝檔（於專案根目錄執行；輸出在 dist/<版本>/，已被 git 忽略）
+python scripts/package/package.py all
 ```
 
-`package.ps1` 會產生 `win-x64`、`linux-x64`、`osx-x64`、`osx-arm64` 的 self-contained 壓縮包（macOS 版本會封裝成 `.app` bundle）。
+版本號只有一個來源：`desktop/B3/B3.csproj` 的 `<Version>`。腳本會產生「這台機器做得到」的部分：Windows 的 `.msi` 需要在 Windows 上 (WiX)、macOS 的 `.dmg` 需要在 macOS 上，Linux 的 `.deb` / `.tar.gz` 在任何系統都能產生。
+
+**發布新版：** 修改 `<Version>`、commit，然後推送標籤 (例如 `v2.0.0`)。`Release` 工作流程會在 Windows / Linux / macOS 的 runner 上各自打包，並發布到 GitHub Releases。
 
 ---
 

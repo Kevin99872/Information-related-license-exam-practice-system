@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using B3.Models;
+using B3.Services;
 using System;
 using System.IO;
 
@@ -154,21 +155,7 @@ public class ExamDbContext : DbContext
     public static string GetDatabasePath() => DbPath;
 
     /// <summary>
-    /// 取得專案內部 data/exam.db 路徑
+    /// 取得資料庫路徑 (安裝後在使用者資料夾，開發時在專案 data 資料夾；見 AppPaths)
     /// </summary>
-    private static string ResolveProjectDatabasePath()
-    {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        for (int i = 0; i < 6 && current != null; i++)
-        {
-            var dataDir = Path.Combine(current.FullName, "data");
-            if (Directory.Exists(dataDir))
-            {
-                return Path.Combine(dataDir, "exam.db");
-            }
-            current = current.Parent;
-        }
-
-        return Path.Combine(AppContext.BaseDirectory, "exam.db");
-    }
+    private static string ResolveProjectDatabasePath() => Path.Combine(AppPaths.DataDirectory, "exam.db");
 }

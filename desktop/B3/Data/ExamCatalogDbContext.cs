@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using B3.Models;
+using B3.Services;
 using System;
 using System.IO;
 
@@ -51,20 +52,6 @@ public class ExamCatalogDbContext : DbContext
     /// <summary>取得目錄資料庫路徑 (與 exam.db 同目錄)</summary>
     public static string GetDatabasePath() => DbPath;
 
-    /// <summary>解析專案內部 data/catalog.db 路徑</summary>
-    private static string ResolveCatalogDatabasePath()
-    {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        for (int i = 0; i < 6 && current != null; i++)
-        {
-            var dataDir = Path.Combine(current.FullName, "data");
-            if (Directory.Exists(dataDir))
-            {
-                return Path.Combine(dataDir, "catalog.db");
-            }
-            current = current.Parent;
-        }
-
-        return Path.Combine(AppContext.BaseDirectory, "catalog.db");
-    }
+    /// <summary>解析目錄資料庫路徑 (與 exam.db 同資料夾；見 AppPaths)</summary>
+    private static string ResolveCatalogDatabasePath() => Path.Combine(AppPaths.DataDirectory, "catalog.db");
 }

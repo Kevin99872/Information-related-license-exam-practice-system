@@ -88,9 +88,16 @@ Get your grade, accuracy, and time. Ask the AI questions or have it analyze your
 
 ### Install (recommended)
 
-1. Open the **[Releases](../../releases)** page.
-2. Download the build for your OS (`windows` / `linux` / `macOS-x64` / `macOS-arm64`).
-3. Unzip into a folder and run the app. **Done!**
+Download the installer for your OS from the **[Releases](../../releases)** page (current version: **v2.0.0**). Builds are self-contained — no .NET install needed.
+
+| OS | File | Install |
+| --- | --- | --- |
+| Windows 10/11 (x64) | `B3-<version>-windows-x64.msi` | Double-click and follow the wizard (per-user install, no admin rights needed). A portable `.zip` is also provided. |
+| Debian / Ubuntu (x64) | `b3-examsystem_<version>_amd64.deb` | `sudo apt install ./b3-examsystem_<version>_amd64.deb` |
+| Other Linux (x64) | `B3-<version>-linux-x64.tar.gz` | Extract, then run `./install.sh` (installs to `~/.local`; run with `sudo` for all users). |
+| macOS (Apple Silicon / Intel) | `B3-<version>-macos-arm64.dmg` / `-x64.dmg` | Open the `.dmg` and drag the app to Applications. The app is not notarized: right-click → Open the first time. |
+
+Your progress and settings are stored in your user profile, so upgrading or uninstalling never deletes them.
 
 ### Configure compiler paths
 
@@ -99,13 +106,14 @@ Go to **Settings → Data Management → Runtime Environment** and set the paths
 | Runtime | Default | Notes |
 | --- | --- | --- |
 | Python | `python` / full path to `python.exe` | Required for Python questions |
-| C++ | `g++` | Required for C/C++ questions |
+| C++ | `g++` | Required for C/C++ questions. On Windows, **Settings → Runtime → Auto configure** downloads and installs the compiler for you. |
 | .NET | `dotnet` | Required for C# questions |
 
 ### (Optional) Enable the AI tutor
 
-1. Install [Ollama](https://ollama.com/) and pull a model, e.g. `ollama pull qwen2.5-coder:7b`.
-2. In **Settings → AI Model**, confirm the endpoint (`http://localhost:11434`) and model name.
+- **Local & free:** open the **Local AI** page — it installs and starts Ollama, searches Hugging Face for GGUF models, downloads the one you pick, and sets it as the tutor's model.
+- **Cloud:** in **Settings → AI Model**, enter an API key for OpenAI / Claude, or add any OpenAI-compatible service (OpenRouter, Groq, DeepSeek, LM Studio ...) as a custom API.
+- Ask questions in the chat on the results page; it knows the problem, your code, and the judge output.
 
 ---
 
@@ -120,11 +128,13 @@ cd Information-related-license-exam-practice-system/desktop/B3
 # Run
 dotnet run
 
-# Publish for all platforms (from the repo root, via PowerShell)
-pwsh ../../package.ps1
+# Build installers (from the repo root; output goes to dist/<version>/, which is git-ignored)
+python scripts/package/package.py all
 ```
 
-`package.ps1` produces self-contained zips for `win-x64`, `linux-x64`, `osx-x64`, and `osx-arm64` (macOS builds are wrapped into a `.app` bundle).
+The version number lives in one place: `<Version>` in `desktop/B3/B3.csproj`. The script builds what the current machine can: the Windows `.msi` needs Windows (WiX), the macOS `.dmg` needs macOS, and the Linux `.deb` / `.tar.gz` build anywhere.
+
+**Releasing:** bump `<Version>`, commit, then push a tag such as `v2.0.0`. The `Release` workflow builds every installer on Windows / Linux / macOS runners and publishes them to GitHub Releases.
 
 ---
 
