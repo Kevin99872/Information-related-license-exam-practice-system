@@ -20,7 +20,7 @@ namespace B3.ViewModels;
 /// 匯入ViewModel - 題目單題輸入、批次表單預覽與匯入
 /// 大量資料處理：預覽分頁顯示、驗證分塊進行並讓出 UI、匯入於背景小批次寫入，全程以進度條回報
 /// </summary>
-public partial class ImportViewModel : ViewModelBase
+public partial class ImportViewModel : ViewModelBase, IDisposable
 {
     /// <summary>預覽每頁列數 - 每列含 12 個輸入框，一次渲染過多會凍結畫面</summary>
     private const int PreviewPageSize = 50;
@@ -40,6 +40,12 @@ public partial class ImportViewModel : ViewModelBase
     private readonly DispatcherTimer _issueRefreshTimer;
     private CancellationTokenSource? _operationCts;
     private bool _suppressRowValidation;
+
+    /// <summary>資料庫存取的序列化閘門 - 建構子的背景載入與編輯載入可能並發，
+    /// EF Core 不允許同一個 DbContext 同時執行兩個操作</summary>
+    private readonly SemaphoreSlim _dbGate = new(1, 1);
+
+    private bool _isDisposed;
 
     [ObservableProperty]
     private string supportedFormats = "CSV / XLS / XLSX / TXT";
@@ -306,7 +312,17 @@ public partial class ImportViewModel : ViewModelBase
     public async Task LoadLoadedProblemsAsync()
     {
         // 不載入測試資料，編輯時再個別讀取，避免題庫很大時清單載入卡頓
-        var list = await _problemRepo.GetAllSummaryAsync();
+        await _dbGate.WaitAsync();
+        List<Problem> list;
+        try
+        {
+            list = await _problemRepo.GetAllSummaryAsync();
+        }
+        finally
+        {
+            _dbGate.Release();
+        }
+
         LoadedProblems = new ObservableCollection<Problem>(list);
     }
 
@@ -317,7 +333,21 @@ public partial class ImportViewModel : ViewModelBase
             return;
         }
 
-        _ = LoadProblemIntoFormAsync(problem, $"正在編輯題目 {problem.ProblemCode}");
+        // fire-and-forget 仍須捕捉例外，否則會變成未觀察例外被靜默吞掉
+        _ = LoadProblemForEditCoreAsync(problem);
+    }
+
+    private async Task LoadProblemForEditCoreAsync(Problem problem)
+    {
+        try
+        {
+            await LoadProblemIntoFormAsync(problem, $"正在編輯題目 {problem.ProblemCode}");
+        }
+        catch (Exception ex)
+        {
+            LoggerService.LogError("載入題目編輯資料失敗", ex);
+            ImportStatusMessage = $"載入題目編輯資料失敗：{ex.Message}";
+        }
     }
 
     [RelayCommand]
@@ -477,7 +507,16 @@ public partial class ImportViewModel : ViewModelBase
 
         try
         {
-            await _problemRepo.DeleteAsync(problem.ProblemId);
+            await _dbGate.WaitAsync();
+            try
+            {
+                await _problemRepo.DeleteAsync(problem.ProblemId);
+            }
+            finally
+            {
+                _dbGate.Release();
+            }
+
             await LoadLoadedProblemsAsync();
             ImportStatusMessage = $"已刪除題目 {problem.ProblemCode}";
         }
@@ -659,9 +698,23 @@ public partial class ImportViewModel : ViewModelBase
         SingleSolutionLanguage = problem.SolutionLanguage;
         SingleSolutionCode = problem.SolutionCode;
 
-        var testCases = problem.TestCases.Count > 0
-            ? problem.TestCases.OrderBy(testCase => testCase.OrderIndex).ToList()
-            : await _problemRepo.GetTestCasesAsync(problem.ProblemId);
+        List<TestCase> testCases;
+        if (problem.TestCases.Count > 0)
+        {
+            testCases = problem.TestCases.OrderBy(testCase => testCase.OrderIndex).ToList();
+        }
+        else
+        {
+            await _dbGate.WaitAsync();
+            try
+            {
+                testCases = await _problemRepo.GetTestCasesAsync(problem.ProblemId);
+            }
+            finally
+            {
+                _dbGate.Release();
+            }
+        }
 
         SingleTestCases = new ObservableCollection<ProblemImportTestCaseModel>(
             testCases.Select(testCase => new ProblemImportTestCaseModel
@@ -726,5 +779,24 @@ public partial class ImportViewModel : ViewModelBase
             IsProgressIndeterminate = false;
             ProgressValue = 0;
         }
+    }
+
+    /// <summary>釋放資源（DbContext、計時器、取消權杖、匯入Service）</summary>
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+
+        _issueRefreshTimer.Stop();
+        _operationCts?.Cancel();
+        _operationCts?.Dispose();
+        _dbGate.Dispose();
+        _dbContext.Dispose();
+        _importService.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

@@ -66,8 +66,8 @@ public class ProblemReviewRepository
             .ToListAsync();
     }
 
-    /// <summary>審核通過 更新狀態為Approved</summary>
-    public async Task<ProblemReview> ApproveAsync(int reviewId, string reviewerName)
+    /// <summary>審核通過 更新狀態為Approved；找不到記錄時回傳 null</summary>
+    public async Task<ProblemReview?> ApproveAsync(int reviewId, string reviewerName)
     {
         var review = await _context.ProblemReviews.FindAsync(reviewId);
         if (review != null)
@@ -79,11 +79,11 @@ public class ProblemReviewRepository
             _context.ProblemReviews.Update(review);
             await _context.SaveChangesAsync();
         }
-        return review!;
+        return review;
     }
 
-    /// <summary>審核拒絕 更新狀態為Rejected並記錄評論</summary>
-    public async Task<ProblemReview> RejectAsync(int reviewId, string reviewerName, string comments)
+    /// <summary>審核拒絕 更新狀態為Rejected並記錄評論；找不到記錄時回傳 null</summary>
+    public async Task<ProblemReview?> RejectAsync(int reviewId, string reviewerName, string comments)
     {
         var review = await _context.ProblemReviews.FindAsync(reviewId);
         if (review != null)
@@ -95,11 +95,11 @@ public class ProblemReviewRepository
             _context.ProblemReviews.Update(review);
             await _context.SaveChangesAsync();
         }
-        return review!;
+        return review;
     }
 
-    /// <summary>更新審核意見</summary>
-    public async Task<ProblemReview> UpdateCommentsAsync(int reviewId, string comments)
+    /// <summary>更新審核意見；找不到記錄時回傳 null</summary>
+    public async Task<ProblemReview?> UpdateCommentsAsync(int reviewId, string comments)
     {
         var review = await _context.ProblemReviews.FindAsync(reviewId);
         if (review != null)
@@ -108,7 +108,7 @@ public class ProblemReviewRepository
             _context.ProblemReviews.Update(review);
             await _context.SaveChangesAsync();
         }
-        return review!;
+        return review;
     }
 
     /// <summary>根據ReviewId查詢</summary>

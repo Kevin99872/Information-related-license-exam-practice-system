@@ -125,7 +125,7 @@ public static class OllamaManager
 
             return list.OrderByDescending(m => m.Modified).ToList();
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException && !ct.IsCancellationRequested)
         {
             throw new AiException(string.Format(T("AiConnectFailedFmt"), "Ollama", endpoint, ex.InnerException?.Message ?? ex.Message), ex);
         }

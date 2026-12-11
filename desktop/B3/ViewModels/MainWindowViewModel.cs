@@ -387,6 +387,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// <summary>顯示匯入頁面</summary>
     public void ShowImport(Problem? problem = null)
     {
+        // 先同步導覽選取（NavigateTo 會建立預設匯入視圖），
+        // 再以目標 VM 覆蓋 CurrentView；若順序相反，SelectedMainItem 的
+        // 變更處理會用新的 ImportViewModel 覆蓋已含編輯狀態的 VM
+        SelectedMainItem = MainItems.FirstOrDefault(item => item.Key == "import");
+        SelectedToolItem = null;
+
         var vm = new ImportViewModel();
         if (problem != null)
         {
@@ -394,8 +400,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
 
         CurrentView = vm;
-        SelectedMainItem = MainItems.FirstOrDefault(item => item.Key == "import");
-        SelectedToolItem = null;
         LoggerService.LogDebug("切換至匯入視圖");
     }
 

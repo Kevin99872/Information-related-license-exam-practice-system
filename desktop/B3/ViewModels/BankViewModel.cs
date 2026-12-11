@@ -15,13 +15,14 @@ namespace B3.ViewModels;
 /// <summary>
 /// 已載入題庫ViewModel - 題庫統計與列表
 /// </summary>
-public partial class BankViewModel : ViewModelBase
+public partial class BankViewModel : ViewModelBase, IDisposable
 {
     private readonly ExamDbContext _dbContext = new();
     private readonly ProblemRepository _problemRepo;
     private readonly UserSubmissionRepository _submissionRepo;
     private readonly ProblemImportService _importService = new();
     private MainWindowViewModel? _mainViewModel;
+    private bool _isDisposed;
 
     /// <summary>同一個 DbContext 不能同時執行兩個查詢 (例如載入中按「同步更新」)，以此排隊</summary>
     private readonly System.Threading.SemaphoreSlim _dbGate = new(1, 1);
@@ -81,6 +82,21 @@ public partial class BankViewModel : ViewModelBase
     public void SetMainViewModel(MainWindowViewModel mainViewModel)
     {
         _mainViewModel = mainViewModel;
+    }
+
+    /// <summary>釋放資源（DbContext、匯入Service、序列化閘門）</summary>
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        _dbGate.Dispose();
+        _dbContext.Dispose();
+        _importService.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>重新整理</summary>

@@ -73,7 +73,7 @@ sealed class Program
             }
 
             // 改為同步等待結果（啟動階段本質就是同步的，改用 GetAwaiter().GetResult() 即可）
-            var importer = new ProblemImportService();
+            using var importer = new ProblemImportService();
             var count = importer.ImportIfEmptyAsync(folder).GetAwaiter().GetResult();
             if (count > 0)
             {

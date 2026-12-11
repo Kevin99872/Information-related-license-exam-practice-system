@@ -79,6 +79,11 @@ public partial class ReviewViewModel : ViewModelBase
             CurrentReview = reviews[0];
             ReviewComments = CurrentReview.Comments;
         }
+        else
+        {
+            CurrentReview = null;
+            ReviewComments = string.Empty;
+        }
     }
 
     /// <summary>審核通過 更新狀態為Approved</summary>

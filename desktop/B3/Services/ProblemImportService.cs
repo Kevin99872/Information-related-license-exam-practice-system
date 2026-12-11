@@ -20,7 +20,7 @@ namespace B3.Services;
 /// <summary>
 /// 題目導入Service - 支援TXT種子匯入、單題表單匯入、CSV/XLS/XLSX批次匯入
 /// </summary>
-public class ProblemImportService
+public class ProblemImportService : IDisposable
 {
     private static readonly string[] SpreadsheetHeaders =
     {
@@ -50,12 +50,27 @@ public class ProblemImportService
     private readonly ProblemRepository _problemRepo;
     private readonly TestCaseRepository _testCaseRepo;
     private readonly ExamDbContext _dbContext = new();
-    private readonly ExamCategoryRepository _categoryRepo = new(new ExamCatalogDbContext());
+    private readonly ExamCatalogDbContext _catalogDbContext = new();
+    private readonly ExamCategoryRepository _categoryRepo;
+    private bool _isDisposed;
 
     public ProblemImportService()
     {
         _problemRepo = new ProblemRepository(_dbContext);
         _testCaseRepo = new TestCaseRepository(_dbContext);
+        _categoryRepo = new ExamCategoryRepository(_catalogDbContext);
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        _dbContext.Dispose();
+        _catalogDbContext.Dispose();
     }
 
     /// <summary>
@@ -478,7 +493,7 @@ public class ProblemImportService
     /// </summary>
     private int ExtractDifficulty(string problemCode)
     {
-        if (int.TryParse(problemCode.Substring(3), out var num))
+        if (problemCode.Length > 3 && int.TryParse(problemCode.Substring(3), out var num))
         {
             if (num >= 400) return 3;
             if (num >= 200) return 2;
@@ -643,7 +658,7 @@ public class ProblemImportService
             }
 
             var fields = new List<string>();
-            for (var cellIndex = row.FirstCellNum; cellIndex < headerRow.LastCellNum; cellIndex++)
+            for (var cellIndex = row.FirstCellNum; cellIndex < row.LastCellNum; cellIndex++)
             {
                 fields.Add(GetCellValue(row.GetCell(cellIndex)));
             }
