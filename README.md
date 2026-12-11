@@ -30,44 +30,44 @@ As the software industry evolves, engineers are increasingly measured against ce
 ## Screenshots
 
 ### Home — Quick Simulation
-Pick a certification and start practicing immediately. Popular banks show live progress.
+Pick a certification and start practicing right away. Each question bank card shows its size, time limit, and progress.
 
-![Home page](Assart/mainpage.png)
+![Home page](Assart/home.png)
 
-### Exam Setup
-Confirm the bank, question count, time limit, and language before you begin.
+### Questions & Code Space
+Filter by exam type, difficulty, or status, read the problem, and run your solution in a multi-file editor with syntax highlighting and custom input.
 
-![Exam setup](Assart/startpage.png)
+![Question browser and code editor](Assart/problem-list.png)
 
-### Exam in Progress — Built-in IDE
-A real, runnable code workspace with a timer, randomized questions, a file pane, and a submit-and-verify button.
+### Loaded Banks
+See your question banks, total questions, attempts, and overall accuracy.
 
-![Exam page](Assart/problemtestpage.png)
+![Loaded question banks](Assart/loaded-banks.png)
 
-### Results & AI Tutor
-Get your grade, accuracy, and time. Ask the AI questions or have it analyze your code for bugs and style issues — all in one panel.
+### Local AI
+Run the AI tutor on your own computer: pick a recommended model or search Hugging Face, all powered by Ollama.
 
-![Result page](Assart/resultpage.png)
+![Local AI model management](Assart/local-ai.png)
+
+### Themes
+Dark, light, follow-system, and frosted-glass themes, with font settings and a live preview.
+
+![Theme settings](Assart/themes.png)
 
 <details>
-<summary><b>More screens</b> (question browser, bank management, import, settings)</summary>
+<summary><b>More screens</b> (import, settings)</summary>
 
 <br/>
 
-| Question Browser | Loaded Banks |
+| Import Questions | Language |
 | :---: | :---: |
-| ![Question list](Assart/problemtrainlist.png) | ![Loaded banks](Assart/problemdatalist.png) |
-| Filter by exam type / difficulty / status, preview and edit solution code. | Track loaded banks, total questions, attempts, and overall accuracy. |
+| ![Import](Assart/import.png) | ![General settings](Assart/settings-general.png) |
+| Add single questions or bulk-import via CSV / XLS / XLSX / TXT. | Switch between Traditional Chinese and English. |
 
-| Import Question Bank | Style Settings |
-| :---: | :---: |
-| ![Import](Assart/problemimport.png) | ![Style](Assart/programstyle.png) |
-| Add single questions or bulk-import via CSV / XLS / XLSX / TXT. | Switch theme, font, and size with a live preview. |
-
-| Exam Behavior | AI Model | Data Management |
+| Exam Behavior | AI Model | Data & Runtimes |
 | :---: | :---: | :---: |
-| ![Exam settings](Assart/comfig.png) | ![AI settings](Assart/aiportconfig.png) | ![Data settings](Assart/problemconfig.png) |
-| Toggle instant answers, countdown, shuffle, and difficulty. | Configure the Ollama endpoint or a local Transformers model. | Export records, back up banks, and set compiler paths. |
+| ![Exam settings](Assart/settings-exam.png) | ![AI settings](Assart/settings-ai.png) | ![Data settings](Assart/settings-data.png) |
+| Toggle instant answers, countdown, shuffle, question count, and difficulty. | Choose Ollama, OpenAI, Claude, or a custom API. | Export records, back up banks, and auto-install runtimes. |
 
 </details>
 
@@ -77,10 +77,12 @@ Get your grade, accuracy, and time. Ask the AI questions or have it analyze your
 
 - ** Works fully offline** — Every question bank is stored locally and managed with **SQLite**. No network required.
 - ** Truly cross-platform** — Built on **Avalonia**, a single release runs on **Windows, Linux, and macOS** (Intel & Apple Silicon).
-- ** Multi-language code runner** — Compile and test against **Python, C/C++, and C#** runtimes; the judge runs your code and compares actual output against expected output.
-- **Built-in AI tutor** — Connect a local **Ollama** model (default `qwen2.5-coder:7b`) or a local Transformers model. Ask coding questions and get one-click analysis of bugs and style problems — no API key required.
+- ** Multi-language code runner** — Compile and test with **Python, C/C++, C#, and Java**; the judge runs your code and compares actual output against expected output.
+- **Built-in AI tutor** — Chat with a local **Ollama** model (no API key required), or connect OpenAI, Claude, or any OpenAI-compatible service.
 - ** Progress tracking** — Per-bank progress, attempt counts, and overall accuracy at a glance.
 - ** Flexible import** — Add questions one at a time or bulk-import from `CSV` / `XLS` / `XLSX` / `TXT`, including multiple test cases per question.
+- ** Large question banks** — Includes 500 CPE problems.
+- ** Themes & languages** — Multiple themes, with a Traditional Chinese or English interface.
 
 ---
 
@@ -108,6 +110,7 @@ Go to **Settings → Data Management → Runtime Environment** and set the paths
 | Python | `python` / full path to `python.exe` | Required for Python questions |
 | C++ | `g++` | Required for C/C++ questions. On Windows, **Settings → Runtime → Auto configure** downloads and installs the compiler for you. |
 | .NET | `dotnet` | Required for C# questions |
+| Java | `java` | Required for Java questions (Java 11 or later) |
 
 ### (Optional) Enable the AI tutor
 
@@ -146,8 +149,8 @@ The version number lives in one place: `<Version>` in `desktop/B3/B3.csproj`. Th
 | Runtime | .NET 10.0 |
 | Database | SQLite via Entity Framework Core 8 |
 | Spreadsheet import | NPOI |
-| AI backend | Ollama (local) / local Transformers model |
-| Code judging | External Python / g++ / dotnet processes |
+| AI backend | Ollama / OpenAI / Claude / OpenAI-compatible APIs / local Transformers |
+| Code judging | External Python / g++ / dotnet / Java processes |
 
 ---
 

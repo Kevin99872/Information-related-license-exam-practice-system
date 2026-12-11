@@ -30,44 +30,44 @@
 ## 畫面預覽
 
 ### 開始畫面 — 快速模擬
-選擇考照類型即可立即開始練習，熱門題庫卡片即時顯示進度。
+選擇考照類型即可立即開始練習，題庫卡片顯示題數、考試時間與完成進度。
 
-![開始畫面](Assart/mainpage.png)
+![開始畫面](Assart/home.png)
 
-### 模擬考試設定
-開始前可確認題庫、題數、考試時間與作答語言。
+### 題目與 Code Space
+依考照類型、難度、狀態篩選題目，並在支援多檔案、語法上色與自訂輸入的編輯器中試跑程式。
 
-![考試設定](Assart/startpage.png)
+![題目瀏覽與程式編輯器](Assart/problem-list.png)
 
-### 考試中 — 內建 IDE
-實際可運行的程式碼工作區，搭配計時器、隨機抽題、檔案清單與「提交驗證」按鈕。
+### 已載入題庫
+一眼掌握題庫數量、題目總數、作答題數與整體正確率。
 
-![考試畫面](Assart/problemtestpage.png)
+![已載入題庫](Assart/loaded-banks.png)
 
-### 結算與 AI 助教
-顯示成績、答對率與花費時間。可向 AI 提問，或一鍵分析程式碼的漏洞與寫法問題 —— 全部整合在同一面板。
+### 本機 AI
+在自己的電腦上執行 AI 助教：挑選推薦模型或從 Hugging Face 搜尋，透過 Ollama 運行。
 
-![結算畫面](Assart/resultpage.png)
+![本機 AI 模型管理](Assart/local-ai.png)
+
+### 主題樣式
+深色、淺色、跟隨系統與毛玻璃主題，可調整字型並即時預覽。
+
+![主題設定](Assart/themes.png)
 
 <details>
-<summary><b>更多畫面</b>（題目瀏覽、題庫管理、匯入、設定）</summary>
+<summary><b>更多畫面</b>（匯入、設定）</summary>
 
 <br/>
 
-| 題目瀏覽 | 已載入題庫 |
+| 匯入題庫 | 介面語言 |
 | :---: | :---: |
-| ![題目清單](Assart/problemtrainlist.png) | ![已載入題庫](Assart/problemdatalist.png) |
-| 依考照類型 / 難度 / 狀態篩選，預覽並編輯解法程式碼。 | 追蹤已載入題庫、題目總數、作答題數與整體正確率。 |
+| ![匯入](Assart/import.png) | ![一般設定](Assart/settings-general.png) |
+| 可單題新增，或以 CSV / XLS / XLSX / TXT 批次匯入。 | 切換繁體中文與英文。 |
 
-| 匯入題庫 | 樣式設定 |
-| :---: | :---: |
-| ![匯入](Assart/problemimport.png) | ![樣式](Assart/programstyle.png) |
-| 可單題新增，或以 CSV / XLS / XLSX / TXT 批次匯入。 | 即時預覽下切換主題、字型與字級。 |
-
-| 考試行為 | AI 模型 | 資料管理 |
+| 考試行為 | AI 模型 | 資料與執行環境 |
 | :---: | :---: | :---: |
-| ![考試設定](Assart/comfig.png) | ![AI 設定](Assart/aiportconfig.png) | ![資料設定](Assart/problemconfig.png) |
-| 切換即時顯示答案、倒數計時、隨機排序與難度。 | 設定 Ollama 端點或本地 Transformers 模型。 | 匯出紀錄、備份題庫並設定編譯器路徑。 |
+| ![考試設定](Assart/settings-exam.png) | ![AI 設定](Assart/settings-ai.png) | ![資料設定](Assart/settings-data.png) |
+| 切換即時顯示答案、倒數計時、隨機排序、題數與難度。 | 選擇 Ollama、OpenAI、Claude 或自訂 API。 | 匯出紀錄、備份題庫並自動安裝執行環境。 |
 
 </details>
 
@@ -77,10 +77,12 @@
 
 - ** 無網路環境可執行** —— 所有題庫皆為本地儲存，使用 **SQLite** 進行規劃及管理，全程無需連網。
 - ** 多系統泛用** —— 不管你是 Linux、macOS 還是 Windows，因 **Avalonia** 框架所帶來的便利性，發出 Release 時可在全部環境執行（含 Intel 與 Apple Silicon）。
-- ** 多種編譯方式通用** —— 提供 **Python、C/C++、C#** 等執行路徑供編譯及測試，判題引擎會實際執行你的程式碼並比對輸出是否與預期一致。
-- ** 內建 AI 助教** —— 串接本地 **Ollama** 模型（預設 `qwen2.5-coder:7b`）或本地 Transformers 模型，可進行問答與一鍵程式碼分析，無需 API Key。
+- ** 多種編譯方式通用** —— 支援 **Python、C/C++、C#、Java** 編譯及測試，判題引擎會實際執行你的程式碼並比對輸出是否與預期一致。
+- ** 內建 AI 助教** —— 可使用本地 **Ollama** 模型對話（無需 API Key），也能串接 OpenAI、Claude 或任何相容 OpenAI 格式的服務。
 - ** 進度追蹤** —— 一眼掌握各題庫進度、作答題數與整體正確率。
 - ** 彈性匯入** —— 可單題新增，也可從 `CSV` / `XLS` / `XLSX` / `TXT` 批次匯入，並支援單題多筆測試資料。
+- ** 豐富題庫** —— 內含 500 題 CPE 題目。
+- ** 主題與語言** —— 多款介面主題，支援繁體中文與英文。
 
 ---
 
@@ -108,6 +110,7 @@
 | Python | `python` / `python.exe` 完整路徑 | Python 題目所需 |
 | C++ | `g++` | C/C++ 題目所需。Windows 可在 **設定 → 執行環境 → 自動配置** 自動下載並安裝編譯器 |
 | .NET | `dotnet` | C# 題目所需 |
+| Java | `java` | Java 題目所需（Java 11 以上） |
 
 ### （選用）啟用 AI 助教
 
@@ -146,8 +149,8 @@ python scripts/package/package.py all
 | 執行環境 | .NET 10.0 |
 | 資料庫 | SQLite（透過 Entity Framework Core 8） |
 | 試算表匯入 | NPOI |
-| AI 後端 | Ollama（本地）/ 本地 Transformers 模型 |
-| 程式碼判題 | 外部 Python / g++ / dotnet 程序 |
+| AI 後端 | Ollama / OpenAI / Claude / 相容 OpenAI 的 API / 本地 Transformers |
+| 程式碼判題 | 外部 Python / g++ / dotnet / Java 程序 |
 
 ---
 
