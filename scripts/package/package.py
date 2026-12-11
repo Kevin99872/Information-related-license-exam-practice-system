@@ -33,7 +33,11 @@ import time
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+# CI 的 Windows runner 輸出被導向時預設用 cp1252，印中文會丟出 UnicodeEncodeError，因此固定用 UTF-8
+for _stream in (sys.stdout, sys.stderr):
+    _stream.reconfigure(encoding="utf-8", errors="replace")
+
+ROOT =Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "desktop" / "B3" / "B3.csproj"
 ASSETS = ROOT / "desktop" / "B3" / "Assets"
 DIST = ROOT / "dist"
